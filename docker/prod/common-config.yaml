@@ -1,0 +1,57 @@
+services:
+
+    network-deploy-services:
+      networks:
+        - paulstna
+
+    microservice-base-config:
+      extends:
+        service: network-deploy-services
+      restart: unless-stopped
+      deploy:
+        resources:
+          limits:
+            memory: 700m
+
+    microservice-config-server-config:
+      extends:
+        service: microservice-base-config
+      environment:
+        SPRING_PROFILES_ACTIVE: prod
+        SPRING_CONFIG_IMPORT: configserver:http://configserver:8888/
+      depends_on:
+        configserver:
+          condition: service_healthy
+
+    microservice-eureka-server-config:
+      extends:
+        service: microservice-config-server-config
+      environment:
+        EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
+      depends_on:
+        eurekaserver:
+          condition: service_healthy
+
+    microservice-postgres-config:
+      extends:
+        service: microservice-eureka-server-config
+      environment:
+        SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+        SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
+        SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+        SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+
+    postgres-base:
+      extends:
+        service: network-deploy-services
+      image: postgres:16-alpine
+      restart: unless-stopped
+      environment:
+        POSTGRES_USER: ${POSTGRES_USER}
+        POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      healthcheck:
+        test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+        interval: 10s
+        timeout: 5s
+        retries: 10
+        start_period: 10s

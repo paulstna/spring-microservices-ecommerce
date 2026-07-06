@@ -1,50 +1,94 @@
-.PHONY: build up start down logs rebuild
+.PHONY: build up start down down-v down-vi logs \
+        up-prod start-prod down-prod logs-prod rebuild
 
-# ── Paths ────────────────────────────────────────────────
-COMPOSE_FILE = docker/default/compose.yaml
+# =========================================================
+# Paths
+# =========================================================
 
-# ── Build Docker images ──────────────────────────────────
+COMPOSE_DEV  := docker/default/compose.yaml
+COMPOSE_PROD := docker/prod/compose.yaml
+
+# =========================================================
+# Services
+# =========================================================
+
+INFRA_SERVICES := \
+	infrastructure/config-server \
+	infrastructure/eureka-server \
+	infrastructure/gateway-server
+
+BUSINESS_SERVICES := \
+	services/inventory \
+	services/user \
+	services/payment \
+	services/delivery \
+	services/order \
+	services/notification \
+	services/cart
+
+SERVICES := $(INFRA_SERVICES) $(BUSINESS_SERVICES)
+
+# =========================================================
+# Build Docker images
+# =========================================================
+
 build:
-	@echo ">>> Building infrastructure services..."
-	cd infrastructure/config-server  && mvn jib:dockerBuild -q
-	cd infrastructure/eureka-server  && mvn jib:dockerBuild -q
-	cd infrastructure/gateway-server && mvn jib:dockerBuild -q
+	@echo ">>> Building Docker images..."
+	@set -e; \
+	for service in $(SERVICES); do \
+		echo "Building $$service"; \
+		(cd $$service && mvn jib:dockerBuild -q); \
+	done
 
-	@echo ">>> Building business services..."
-	cd services/inventory    && mvn jib:dockerBuild -q
-	cd services/user         && mvn jib:dockerBuild -q
-	cd services/payment      && mvn jib:dockerBuild -q
-	cd services/delivery     && mvn jib:dockerBuild -q
-	cd services/order        && mvn jib:dockerBuild -q
-	cd services/notification && mvn jib:dockerBuild -q
-	cd services/cart         && mvn jib:dockerBuild -q
+# =========================================================
+# Development
+# =========================================================
 
-# ── Build images and start containers ───────────────────
 up: build
-	docker compose -f $(COMPOSE_FILE) up -d
+	docker compose -f $(COMPOSE_DEV) up -d
 
-# ── Start containers without rebuilding images ──────────
 start:
-	docker compose -f $(COMPOSE_FILE) up -d
+	docker compose -f $(COMPOSE_DEV) up -d
 
-# ── Stop and remove containers ──────────────────────────
 down:
-	docker compose -f $(COMPOSE_FILE) down
+	docker compose -f $(COMPOSE_DEV) down
 
-# ── Stop and remove containers and volumes ──────────────
 down-v:
-	docker compose -f $(COMPOSE_FILE) down -v
+	docker compose -f $(COMPOSE_DEV) down -v
 
-# ── Stop and remove containers, volumes and images ──────
 down-vi:
-	docker compose -f $(COMPOSE_FILE) down -v --rmi all
+	docker compose -f $(COMPOSE_DEV) down -v --rmi all
 
-# ── Follow container logs ───────────────────────────────
 logs:
-	docker compose -f $(COMPOSE_FILE) logs -f
+	docker compose -f $(COMPOSE_DEV) logs -f
 
-# ── Rebuild a specific service ──────────────────────────
-# Usage: make rebuild svc=infrastructure/eureka-server
+# =========================================================
+# Production
+# =========================================================
+
+up-prod: build
+	docker compose -f $(COMPOSE_PROD) up -d
+
+start-prod:
+	docker compose -f $(COMPOSE_PROD) up -d
+
+down-prod:
+	docker compose -f $(COMPOSE_PROD) down
+
+logs-prod:
+	docker compose -f $(COMPOSE_PROD) logs -f
+
+# =========================================================
+# Rebuild a single service
+# Usage:
+#   make rebuild svc=services/order
+#   make rebuild svc=infrastructure/eureka-server
+# =========================================================
+
 rebuild:
+	@if [ -z "$(svc)" ]; then \
+		echo "Usage: make rebuild svc=<service-path>"; \
+		exit 1; \
+	fi
 	cd $(svc) && mvn jib:dockerBuild -q
-	docker compose -f $(COMPOSE_FILE) up -d --no-deps $(notdir $(svc))
+	docker compose -f $(COMPOSE_DEV) up -d --no-deps $(notdir $(svc))
