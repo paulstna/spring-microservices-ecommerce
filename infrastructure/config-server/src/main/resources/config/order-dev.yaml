@@ -23,3 +23,5 @@ spring:
       properties:
         spring.json.add.type.headers: false
         max.block.ms: 3000
+  flyway:
+    enabled: false
