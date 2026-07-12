@@ -43,6 +43,9 @@ services:
     extends:
       file: common-config.yaml
       service: microservice-eureka-server-config
+    depends_on:
+      keycloak:
+        condition: service_started
 
   # Broker services   
   kafka:
@@ -160,6 +163,21 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+
+  # KeyCloak service
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: keycloak-ms
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports:
+      - "8090:8080"
+    volumes:
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json
+    networks:
+      - paulstna
 
 networks:
   paulstna:

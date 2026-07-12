@@ -1,3 +1,40 @@
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          discovery:
+            locator:
+              enabled: false
+          routes:
+            - id: inventory
+              uri: lb://INVENTORY
+              predicates:
+                - Path=/inventory/**
+            - id: cart
+              uri: lb://CART
+              predicates:
+                - Path=/cart/**
+            - id: order
+              uri: lb://ORDER
+              predicates:
+                - Path=/order/**
+            - id: notification
+              uri: lb://NOTIFICATION
+              predicates:
+                - Path=/notification/**
+            - id: user
+              uri: lb://USER
+              predicates:
+                - Path=/user/**
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8090/realms/ecommerce
+          jwk-set-uri: http://keycloak:8080/realms/ecommerce/protocol/openid-connect/certs
+
 server:
   port: 8080
 

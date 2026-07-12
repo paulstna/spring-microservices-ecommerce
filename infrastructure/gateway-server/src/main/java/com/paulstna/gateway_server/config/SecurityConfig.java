@@ -1,0 +1,51 @@
+package com.paulstna.gateway_server.config;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
+import org.springframework.security.config.web.server.ServerHttpSecurity;
+import org.springframework.security.oauth2.server.resource.authentication.ReactiveJwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.ReactiveJwtGrantedAuthoritiesConverterAdapter;
+import org.springframework.security.web.server.SecurityWebFilterChain;
+
+@Configuration
+@EnableWebFluxSecurity
+public class SecurityConfig {
+
+    @Bean
+    SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
+        http
+                .authorizeExchange(exchange -> exchange
+                        .pathMatchers("/actuator/**", "/**/actuator/**", "/eureka/**").permitAll()
+                        .pathMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**",
+                                "/*/v3/api-docs/**", "/scalar/**").permitAll()
+
+                        .pathMatchers(HttpMethod.POST, "/inventory/api/v1/inventory/reserve").denyAll()
+                        .pathMatchers(HttpMethod.POST, "/inventory/api/v1/inventory/release").denyAll()
+                        .pathMatchers(HttpMethod.POST, "/inventory/api/v1/inventory/confirm").denyAll()
+
+                        .pathMatchers(HttpMethod.GET,    "/inventory/**").authenticated()
+                        .pathMatchers(HttpMethod.POST,   "/inventory/**").hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.PUT,    "/inventory/**").hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.DELETE, "/inventory/**").hasRole("ADMIN")
+
+                        .pathMatchers("/cart/**").authenticated()
+                        .pathMatchers("/order/**").authenticated()
+                        .pathMatchers("/notification/**").authenticated()
+                        .pathMatchers("/user/**").authenticated()
+
+                        .anyExchange().authenticated())
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthConverter())))
+                .csrf(ServerHttpSecurity.CsrfSpec::disable);
+        return http.build();
+    }
+
+    private ReactiveJwtAuthenticationConverter jwtAuthConverter() {
+        ReactiveJwtAuthenticationConverter converter = new ReactiveJwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(
+                new ReactiveJwtGrantedAuthoritiesConverterAdapter(new KeycloackRoleConverter()));
+        return converter;
+    }
+}
