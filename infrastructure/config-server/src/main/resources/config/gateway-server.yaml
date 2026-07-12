@@ -11,22 +11,44 @@ spring:
               uri: lb://INVENTORY
               predicates:
                 - Path=/inventory/**
+              filters:
+                - StripPrefix=1
+
             - id: cart
               uri: lb://CART
               predicates:
                 - Path=/cart/**
+              filters:
+                - StripPrefix=1
+
             - id: order
               uri: lb://ORDER
               predicates:
                 - Path=/order/**
+              filters:
+                - StripPrefix=1
+
             - id: notification
               uri: lb://NOTIFICATION
               predicates:
                 - Path=/notification/**
+              filters:
+                - StripPrefix=1
+
             - id: user
               uri: lb://USER
               predicates:
                 - Path=/user/**
+              filters:
+                - StripPrefix=1
+
+            - id: delivery-admin
+              uri: lb://DELIVERY
+              predicates:
+                - Path=/delivery/api/v1/deliveries/*/status
+                - Method=PATCH
+              filters:
+                - StripPrefix=1
 
   security:
     oauth2:

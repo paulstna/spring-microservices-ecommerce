@@ -37,7 +37,7 @@ build:
 	@set -e; \
 	for service in $(SERVICES); do \
 		echo "Building $$service"; \
-		(cd $$service && mvn jib:dockerBuild -q); \
+		(cd $$service && mvn clean package jib:dockerBuild -q -DskipTests); \
 	done
 
 # =========================================================

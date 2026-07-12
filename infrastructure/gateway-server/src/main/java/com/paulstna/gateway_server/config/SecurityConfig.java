@@ -17,7 +17,7 @@ public class SecurityConfig {
     SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
         http
                 .authorizeExchange(exchange -> exchange
-                        .pathMatchers("/actuator/**", "/**/actuator/**", "/eureka/**").permitAll()
+                        .pathMatchers("/actuator/**", "/eureka/**").permitAll()
                         .pathMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**",
                                 "/*/v3/api-docs/**", "/scalar/**").permitAll()
 
@@ -29,6 +29,7 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.POST,   "/inventory/**").hasRole("ADMIN")
                         .pathMatchers(HttpMethod.PUT,    "/inventory/**").hasRole("ADMIN")
                         .pathMatchers(HttpMethod.DELETE, "/inventory/**").hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.PATCH, "/delivery/api/v1/deliveries/*/status").hasRole("ADMIN")
 
                         .pathMatchers("/cart/**").authenticated()
                         .pathMatchers("/order/**").authenticated()
