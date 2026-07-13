@@ -4,11 +4,13 @@ import com.paulstna.order.common.exception.ResourceNotFoundException;
 import com.paulstna.order.order.dto.OrderItemRequestDTO;
 import com.paulstna.order.order.dto.OrderResponseDTO;
 import com.paulstna.order.order.dto.PlaceOrderRequestDTO;
+import com.paulstna.order.order.dto.ShipmentInfoDTO;
 import com.paulstna.order.order.model.Order;
 import com.paulstna.order.order.model.OrderFailureReason;
 import com.paulstna.order.order.model.OrderItem;
 import com.paulstna.order.order.model.OrderStatus;
 import com.paulstna.order.order.repository.OrderRepository;
+import com.paulstna.order.saga.client.DeliveryClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,8 +34,13 @@ class OrderServiceImplTest {
     @Mock
     private OrderRepository orderRepository;
 
+    @Mock
+    private DeliveryClient deliveryClient;
+
     @InjectMocks
     private OrderServiceImpl orderService;
+
+    private static final String CORRELATION_ID = "corr-1";
 
     private UUID orderId;
     private UUID userId;
@@ -110,32 +117,64 @@ class OrderServiceImplTest {
     }
 
     @Test
-    void getOrderById_returnsOrder() {
-        when(orderRepository.findById(orderId)).thenReturn(Optional.of(buildOrder(OrderStatus.CREATED)));
+    void getOrderById_returnsOrderWithShipmentInfo() {
+        ShipmentInfoDTO shipment = new ShipmentInfoDTO("CREATED", "TRK-1", "2026-07-18T00:00:00Z");
+        when(orderRepository.findById(orderId)).thenReturn(Optional.of(buildOrder(OrderStatus.CONFIRMED)));
+        when(deliveryClient.getShipmentInfoOrderId(CORRELATION_ID, orderId)).thenReturn(shipment);
 
-        OrderResponseDTO result = orderService.getOrderById(orderId);
+        OrderResponseDTO result = orderService.getOrderById(orderId, CORRELATION_ID);
 
         assertThat(result.getOrderId()).isEqualTo(orderId);
-        assertThat(result.getStatus()).isEqualTo(OrderStatus.CREATED);
+        assertThat(result.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
         assertThat(result.getItems()).hasSize(1);
+        assertThat(result.getShipmentInfo()).isEqualTo(shipment);
+    }
+
+    @Test
+    void getOrderById_returnsNullShipmentInfo_whenDeliveryFails() {
+        when(orderRepository.findById(orderId)).thenReturn(Optional.of(buildOrder(OrderStatus.CREATED)));
+        when(deliveryClient.getShipmentInfoOrderId(CORRELATION_ID, orderId))
+                .thenThrow(new RuntimeException("delivery unavailable"));
+
+        OrderResponseDTO result = orderService.getOrderById(orderId, CORRELATION_ID);
+
+        assertThat(result.getOrderId()).isEqualTo(orderId);
+        assertThat(result.getShipmentInfo()).isNull();
     }
 
     @Test
     void getOrderById_throwsResourceNotFound_whenMissing() {
         when(orderRepository.findById(orderId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> orderService.getOrderById(orderId))
+        assertThatThrownBy(() -> orderService.getOrderById(orderId, CORRELATION_ID))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
-    void getOrdersByUserId_returnsOrders() {
+    void getOrdersByUserId_returnsOrdersWithShipmentInfo() {
+        ShipmentInfoDTO shipment = new ShipmentInfoDTO("SHIPPED", "TRK-2", "2026-07-18T00:00:00Z");
         when(orderRepository.findByUserId(userId))
                 .thenReturn(List.of(buildOrder(OrderStatus.CREATED), buildOrder(OrderStatus.CONFIRMED)));
+        when(deliveryClient.getShipmentInfoOrderId(CORRELATION_ID, orderId)).thenReturn(shipment);
 
-        List<OrderResponseDTO> result = orderService.getOrdersByUserId(userId);
+        List<OrderResponseDTO> result = orderService.getOrdersByUserId(userId, CORRELATION_ID);
 
         assertThat(result).hasSize(2);
+        assertThat(result).allSatisfy(order ->
+                assertThat(order.getShipmentInfo()).isEqualTo(shipment));
+    }
+
+    @Test
+    void getOrdersByUserId_returnsNullShipmentInfo_whenDeliveryFails() {
+        when(orderRepository.findByUserId(userId))
+                .thenReturn(List.of(buildOrder(OrderStatus.CREATED)));
+        when(deliveryClient.getShipmentInfoOrderId(CORRELATION_ID, orderId))
+                .thenThrow(new RuntimeException("delivery unavailable"));
+
+        List<OrderResponseDTO> result = orderService.getOrdersByUserId(userId, CORRELATION_ID);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.getFirst().getShipmentInfo()).isNull();
     }
 
     @Test

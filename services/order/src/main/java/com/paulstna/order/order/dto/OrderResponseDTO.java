@@ -36,4 +36,5 @@ public class OrderResponseDTO {
     private List<OrderItemResponseDTO> items;
     private Instant createdAt;
     private Instant updatedAt;
+    private ShipmentInfoDTO shipmentInfo;
 }

@@ -35,14 +35,14 @@ public class OrderController {
     public ResponseEntity<OrderResponseDTO> getOrderById(
             @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
             @PathVariable UUID orderId) {
-        return ResponseEntity.ok(orderService.getOrderById(orderId));
+        return ResponseEntity.ok(orderService.getOrderById(orderId, correlationId));
     }
 
     @GetMapping("/user/{userId}")
     public ResponseEntity<List<OrderResponseDTO>> getOrdersByUserId(
             @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
             @PathVariable UUID userId) {
-        return ResponseEntity.ok(orderService.getOrdersByUserId(userId));
+        return ResponseEntity.ok(orderService.getOrdersByUserId(userId, correlationId));
     }
 
     @PostMapping("/{orderId}/cancel")

@@ -1,5 +1,8 @@
 package com.paulstna.delivery.service;
 
+import com.paulstna.delivery.dto.ShipmentInfoDTO;
+import com.paulstna.delivery.event.ShipmentEventPublisher;
+import com.paulstna.delivery.event.ShipmentStatusChangedEvent;
 import com.paulstna.delivery.exception.ResourceNotFoundException;
 import com.paulstna.delivery.constants.MessageConstants;
 import com.paulstna.delivery.dto.DeliveryOperationDTO;
@@ -27,6 +30,7 @@ public class DeliveryServiceImpl implements IDeliveryService {
     private static final long ESTIMATED_DELIVERY_DAYS = 5;
 
     private final DeliveryRepository deliveryRepository;
+    private final ShipmentEventPublisher shipmentEventPublisher;
 
     @Transactional
     @Override
@@ -57,6 +61,32 @@ public class DeliveryServiceImpl implements IDeliveryService {
     @Override
     public DeliveryResponseDTO getShipmentByOrderId(UUID orderId) {
         return DeliveryMapper.toDeliveryResponse(getShipmentByOrderIdOrThrow(orderId));
+    }
+
+    @Transactional
+    @Override
+    public DeliveryResponseDTO updateStatus(UUID orderId, DeliveryStatus newStatus) {
+        Delivery delivery = deliveryRepository.findByOrderId(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("No delivery for order: " + orderId));
+
+        if (!isValidTransition(delivery.getStatus(), newStatus)) {
+            throw new IllegalStateException(
+                    "Invalid delivery transition: " + delivery.getStatus() + " -> " + newStatus);
+        }
+
+        delivery.setStatus(newStatus);
+        Delivery saved = deliveryRepository.save(delivery);
+
+        shipmentEventPublisher.publishShipmentStatusChanged(new ShipmentStatusChangedEvent(
+                saved.getOrderId(), saved.getUserId(), newStatus.name(),
+                saved.getTrackingNumber(), Instant.now()));
+
+        return DeliveryMapper.toDeliveryResponse(saved);
+    }
+
+    @Override
+    public ShipmentInfoDTO getShipmentInfoByOrderId(UUID orderId) {
+        return DeliveryMapper.toShipmentInfoDTO(getShipmentByOrderId(orderId));
     }
 
     private DeliveryOperationDTO createAndDispatch(DeliveryRequestDTO request) {
@@ -96,5 +126,15 @@ public class DeliveryServiceImpl implements IDeliveryService {
     private Delivery getShipmentByOrderIdOrThrow(UUID orderId) {
         return deliveryRepository.findByOrderId(orderId).orElseThrow(
                 () -> new ResourceNotFoundException("No shipment found for order id: " + orderId));
+    }
+
+    private boolean isValidTransition(DeliveryStatus from, DeliveryStatus to) {
+        return switch (from) {
+            case CREATED -> to == DeliveryStatus.PREPARING || to == DeliveryStatus.CANCELLED;
+            case PREPARING -> to == DeliveryStatus.SHIPPED || to == DeliveryStatus.CANCELLED;
+            case SHIPPED -> to == DeliveryStatus.IN_TRANSIT;
+            case IN_TRANSIT -> to == DeliveryStatus.DELIVERED;
+            default -> false;
+        };
     }
 }

@@ -78,11 +78,8 @@ public class InventoryServiceImpl implements IinventoryService {
             return buildResponse(inventory, product, existing.get().getStatus(), MessageConstants.STOCK_RESERVED);
         }
 
-        StockReservationDTO response = InventoryMapper.toStockReservation(inventory, product);
         if (inventory.getAvailableStock() < stockReservation.getQuantity()) {
-            response.setStatus(StockStatus.INSUFFICIENT);
-            response.setMessage(MessageConstants.INSUFFICIENT_STOCK);
-            return response;
+            return buildResponse(inventory, product, StockStatus.INSUFFICIENT, MessageConstants.INSUFFICIENT_STOCK);
         }
 
         inventory.setReservedStock(inventory.getReservedStock() + stockReservation.getQuantity());
@@ -96,9 +93,7 @@ public class InventoryServiceImpl implements IinventoryService {
         reservation.setStatus(StockStatus.RESERVED);
         reservationRepository.save(reservation);
 
-        response.setStatus(StockStatus.RESERVED);
-        response.setMessage(MessageConstants.STOCK_RESERVED);
-        return response;
+        return buildResponse(inventory, product, StockStatus.RESERVED, MessageConstants.STOCK_RESERVED);
     }
 
     @Transactional

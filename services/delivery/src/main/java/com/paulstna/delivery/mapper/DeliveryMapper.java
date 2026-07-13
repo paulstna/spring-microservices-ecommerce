@@ -3,6 +3,7 @@ package com.paulstna.delivery.mapper;
 import com.paulstna.delivery.dto.DeliveryOperationDTO;
 import com.paulstna.delivery.dto.DeliveryRequestDTO;
 import com.paulstna.delivery.dto.DeliveryResponseDTO;
+import com.paulstna.delivery.dto.ShipmentInfoDTO;
 import com.paulstna.delivery.model.Delivery;
 import lombok.experimental.UtilityClass;
 
@@ -46,6 +47,17 @@ public class DeliveryMapper {
                 .orderId(delivery.getOrderId())
                 .status(delivery.getStatus())
                 .trackingNumber(delivery.getTrackingNumber())
+                .build();
+    }
+
+    public static ShipmentInfoDTO toShipmentInfoDTO(DeliveryResponseDTO deliveryResponseDTO) {
+        return ShipmentInfoDTO
+                .builder()
+                .status(deliveryResponseDTO.getStatus().name())
+                .estimatedDeliveryDate(deliveryResponseDTO.getEstimatedDeliveryDate() != null
+                        ? deliveryResponseDTO.getEstimatedDeliveryDate().toString()
+                        : null)
+                .trackingNumber(deliveryResponseDTO.getTrackingNumber())
                 .build();
     }
 }

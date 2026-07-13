@@ -1,8 +1,6 @@
 package com.paulstna.delivery.controller;
 
-import com.paulstna.delivery.dto.DeliveryOperationDTO;
-import com.paulstna.delivery.dto.DeliveryRequestDTO;
-import com.paulstna.delivery.dto.DeliveryResponseDTO;
+import com.paulstna.delivery.dto.*;
 import com.paulstna.delivery.service.IDeliveryService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +22,21 @@ public class DeliveryController {
             @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
             @PathVariable UUID orderId) {
         return ResponseEntity.ok(deliveryService.getShipmentByOrderId(orderId));
+    }
+
+    @GetMapping("/{orderId}/shipmentInfo")
+    public ResponseEntity<ShipmentInfoDTO> getShipmentInfoByOrderId(
+            @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
+            @PathVariable UUID orderId) {
+        return ResponseEntity.ok(deliveryService.getShipmentInfoByOrderId(orderId));
+    }
+
+    @PatchMapping("/{orderId}/status")
+    public ResponseEntity<DeliveryResponseDTO> updateStatus(
+            @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
+            @PathVariable UUID orderId,
+            @RequestBody @Valid UpdateDeliveryStatusRequestDTO request) {
+        return ResponseEntity.ok(deliveryService.updateStatus(orderId, request.getStatus()));
     }
 
     @PostMapping

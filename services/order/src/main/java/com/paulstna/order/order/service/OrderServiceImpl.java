@@ -4,12 +4,17 @@ import com.paulstna.order.common.exception.ResourceNotFoundException;
 import com.paulstna.order.order.constants.MessageConstants;
 import com.paulstna.order.order.dto.OrderResponseDTO;
 import com.paulstna.order.order.dto.PlaceOrderRequestDTO;
+import com.paulstna.order.order.dto.ShipmentInfoDTO;
 import com.paulstna.order.order.mapper.OrderMapper;
 import com.paulstna.order.order.model.Order;
 import com.paulstna.order.order.model.OrderFailureReason;
 import com.paulstna.order.order.model.OrderStatus;
 import com.paulstna.order.order.repository.OrderRepository;
+import com.paulstna.order.saga.client.DeliveryClient;
+import com.paulstna.order.saga.client.dto.DeliveryOperationResult;
+import feign.FeignException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,9 +23,11 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class OrderServiceImpl implements IOrderService {
 
     private final OrderRepository orderRepository;
+    private final DeliveryClient deliveryClient;
 
     @Transactional
     @Override
@@ -30,16 +37,36 @@ public class OrderServiceImpl implements IOrderService {
         return OrderMapper.toOrderResponse(orderRepository.save(order));
     }
 
+    @Transactional
     @Override
-    public OrderResponseDTO getOrderById(UUID orderId) {
-        return OrderMapper.toOrderResponse(getOrderByIdOrThrow(orderId));
+    public OrderResponseDTO getOrderById(UUID orderId, String correlationId) {
+        Order order = getOrderByIdOrThrow(orderId);
+        OrderResponseDTO response = OrderMapper.toOrderResponse(order);
+        response.setShipmentInfo(fetchShipmentInfo(orderId, correlationId));
+        return response;
     }
 
     @Override
-    public List<OrderResponseDTO> getOrdersByUserId(UUID userId) {
+    public List<OrderResponseDTO> getOrdersByUserId(UUID userId, String correlationId) {
         return orderRepository.findByUserId(userId).stream()
-                .map(OrderMapper::toOrderResponse)
+                .map(order -> {
+                    OrderResponseDTO response = OrderMapper.toOrderResponse(order);
+                    response.setShipmentInfo(fetchShipmentInfo(order.getId(), correlationId));
+                    return response;
+                })
                 .toList();
+    }
+
+    private ShipmentInfoDTO fetchShipmentInfo(UUID orderId, String correlationId) {
+        try {
+            return deliveryClient.getShipmentInfoOrderId(correlationId, orderId);
+        } catch (FeignException.NotFound ex) {
+            log.debug("No shipment found for order {}", orderId);
+            return null;
+        } catch (Exception ex) {
+            log.error("Error fetching shipment info for order {}", orderId, ex);
+            return null;
+        }
     }
 
     @Transactional

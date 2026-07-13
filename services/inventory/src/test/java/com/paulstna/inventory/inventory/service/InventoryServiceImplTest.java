@@ -15,6 +15,7 @@ import com.paulstna.inventory.product.service.IProductService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -171,6 +172,8 @@ class InventoryServiceImplTest {
         assertThat(result.getStockStatus()).isEqualTo(StockStatus.INSUFFICIENT);
     }
 
+    // ─── reserveStock ──────────────────────────────────────────────────────────
+
     @Test
     void reserveStock_reservesCorrectly_whenStockIsSufficient() {
         StockReservationDTO request = StockReservationDTO.builder()
@@ -178,7 +181,7 @@ class InventoryServiceImplTest {
 
         when(productService.getProductByIdOrThrow(productId)).thenReturn(product);
         when(inventoryRepository.findByProductId(productId)).thenReturn(Optional.of(inventory));
-        when(reservationRepository.findByOrderId(orderId)).thenReturn(Optional.empty());
+        when(reservationRepository.findByOrderIdAndProductId(orderId, productId)).thenReturn(Optional.empty());
         when(inventoryRepository.save(any(Inventory.class))).thenAnswer(inv -> inv.getArgument(0));
         when(reservationRepository.save(any(StockReservation.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -186,9 +189,16 @@ class InventoryServiceImplTest {
 
         assertThat(result.getStatus()).isEqualTo(StockStatus.RESERVED);
         assertThat(result.getMessage()).isEqualTo(MessageConstants.STOCK_RESERVED);
-        assertThat(result.getAvailableStock()).isEqualTo(80);  // 90 - 10
+        assertThat(result.getAvailableStock()).isEqualTo(80);   // 90 - 10
         assertThat(inventory.getReservedStock()).isEqualTo(20); // 10 + 10
-        verify(reservationRepository).save(any(StockReservation.class));
+
+        ArgumentCaptor<StockReservation> captor = ArgumentCaptor.forClass(StockReservation.class);
+        verify(reservationRepository).save(captor.capture());
+        StockReservation saved = captor.getValue();
+        assertThat(saved.getOrderId()).isEqualTo(orderId);
+        assertThat(saved.getProductId()).isEqualTo(productId);
+        assertThat(saved.getQuantity()).isEqualTo(10);
+        assertThat(saved.getStatus()).isEqualTo(StockStatus.RESERVED);
     }
 
     @Test
@@ -198,12 +208,13 @@ class InventoryServiceImplTest {
 
         when(productService.getProductByIdOrThrow(productId)).thenReturn(product);
         when(inventoryRepository.findByProductId(productId)).thenReturn(Optional.of(inventory));
-        when(reservationRepository.findByOrderId(orderId)).thenReturn(Optional.empty());
+        when(reservationRepository.findByOrderIdAndProductId(orderId, productId)).thenReturn(Optional.empty());
 
         StockReservationDTO result = inventoryService.reserveStock(request);
 
         assertThat(result.getStatus()).isEqualTo(StockStatus.INSUFFICIENT);
         assertThat(result.getMessage()).isEqualTo(MessageConstants.INSUFFICIENT_STOCK);
+        assertThat(result.getAvailableStock()).isEqualTo(90); // sin cambios
         verify(inventoryRepository, never()).save(any());
         verify(reservationRepository, never()).save(any());
     }
@@ -215,12 +226,14 @@ class InventoryServiceImplTest {
 
         when(productService.getProductByIdOrThrow(productId)).thenReturn(product);
         when(inventoryRepository.findByProductId(productId)).thenReturn(Optional.of(inventory));
-        when(reservationRepository.findByOrderId(orderId)).thenReturn(Optional.of(buildReservation(StockStatus.RESERVED)));
+        when(reservationRepository.findByOrderIdAndProductId(orderId, productId))
+                .thenReturn(Optional.of(buildReservation(StockStatus.RESERVED)));
 
         StockReservationDTO result = inventoryService.reserveStock(request);
 
         assertThat(result.getStatus()).isEqualTo(StockStatus.RESERVED);
-        verify(inventoryRepository, never()).save(any());     // no doble reserva
+        assertThat(inventory.getReservedStock()).isEqualTo(10); // no doble reserva
+        verify(inventoryRepository, never()).save(any());
         verify(reservationRepository, never()).save(any());
     }
 
@@ -228,10 +241,12 @@ class InventoryServiceImplTest {
 
     @Test
     void releaseStock_releasesCorrectly_whenReserved() {
-        StockReservationDTO request = StockReservationDTO.builder().orderId(orderId).build();
+        StockReservationDTO request = StockReservationDTO.builder()
+                .orderId(orderId).productId(productId).build();
         StockReservation reservation = buildReservation(StockStatus.RESERVED);
 
-        when(reservationRepository.findByOrderId(orderId)).thenReturn(Optional.of(reservation));
+        when(reservationRepository.findByOrderIdAndProductId(orderId, productId))
+                .thenReturn(Optional.of(reservation));
         when(productService.getProductByIdOrThrow(productId)).thenReturn(product);
         when(inventoryRepository.findByProductId(productId)).thenReturn(Optional.of(inventory));
         when(inventoryRepository.save(any(Inventory.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -240,16 +255,20 @@ class InventoryServiceImplTest {
         StockReservationDTO result = inventoryService.releaseStock(request);
 
         assertThat(result.getStatus()).isEqualTo(StockStatus.RELEASED);
-        assertThat(inventory.getReservedStock()).isEqualTo(0);   // 10 - 10
+        assertThat(result.getMessage()).isEqualTo(MessageConstants.STOCK_RELEASED);
+        assertThat(result.getAvailableStock()).isEqualTo(100);
+        assertThat(inventory.getReservedStock()).isEqualTo(0);    // 10 - 10
         assertThat(inventory.getAvailableStock()).isEqualTo(100); // 100 - 0
         assertThat(reservation.getStatus()).isEqualTo(StockStatus.RELEASED);
     }
 
     @Test
     void releaseStock_isIdempotent_whenAlreadyReleased() {
-        StockReservationDTO request = StockReservationDTO.builder().orderId(orderId).build();
+        StockReservationDTO request = StockReservationDTO.builder()
+                .orderId(orderId).productId(productId).build();
 
-        when(reservationRepository.findByOrderId(orderId)).thenReturn(Optional.of(buildReservation(StockStatus.RELEASED)));
+        when(reservationRepository.findByOrderIdAndProductId(orderId, productId))
+                .thenReturn(Optional.of(buildReservation(StockStatus.RELEASED)));
         when(productService.getProductByIdOrThrow(productId)).thenReturn(product);
         when(inventoryRepository.findByProductId(productId)).thenReturn(Optional.of(inventory));
 
@@ -262,9 +281,11 @@ class InventoryServiceImplTest {
 
     @Test
     void releaseStock_throwsIllegalState_whenAlreadyConfirmed() {
-        StockReservationDTO request = StockReservationDTO.builder().orderId(orderId).build();
+        StockReservationDTO request = StockReservationDTO.builder()
+                .orderId(orderId).productId(productId).build();
 
-        when(reservationRepository.findByOrderId(orderId)).thenReturn(Optional.of(buildReservation(StockStatus.CONFIRMED)));
+        when(reservationRepository.findByOrderIdAndProductId(orderId, productId))
+                .thenReturn(Optional.of(buildReservation(StockStatus.CONFIRMED)));
         when(productService.getProductByIdOrThrow(productId)).thenReturn(product);
         when(inventoryRepository.findByProductId(productId)).thenReturn(Optional.of(inventory));
 
@@ -272,23 +293,30 @@ class InventoryServiceImplTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Cannot release");
         verify(inventoryRepository, never()).save(any());
+        verify(reservationRepository, never()).save(any());
     }
 
     @Test
     void releaseStock_throwsResourceNotFound_whenReservationMissing() {
-        StockReservationDTO request = StockReservationDTO.builder().orderId(orderId).build();
-        when(reservationRepository.findByOrderId(orderId)).thenReturn(Optional.empty());
+        StockReservationDTO request = StockReservationDTO.builder()
+                .orderId(orderId).productId(productId).build();
+        when(reservationRepository.findByOrderIdAndProductId(orderId, productId))
+                .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> inventoryService.releaseStock(request))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
+    // ─── confirmStock ──────────────────────────────────────────────────────────
+
     @Test
     void confirmStock_confirmsCorrectly_whenReserved() {
-        StockReservationDTO request = StockReservationDTO.builder().orderId(orderId).build();
+        StockReservationDTO request = StockReservationDTO.builder()
+                .orderId(orderId).productId(productId).build();
         StockReservation reservation = buildReservation(StockStatus.RESERVED);
 
-        when(reservationRepository.findByOrderId(orderId)).thenReturn(Optional.of(reservation));
+        when(reservationRepository.findByOrderIdAndProductId(orderId, productId))
+                .thenReturn(Optional.of(reservation));
         when(productService.getProductByIdOrThrow(productId)).thenReturn(product);
         when(inventoryRepository.findByProductId(productId)).thenReturn(Optional.of(inventory));
         when(inventoryRepository.save(any(Inventory.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -297,6 +325,7 @@ class InventoryServiceImplTest {
         StockReservationDTO result = inventoryService.confirmStock(request);
 
         assertThat(result.getStatus()).isEqualTo(StockStatus.CONFIRMED);
+        assertThat(result.getMessage()).isEqualTo(MessageConstants.STOCK_CONFIRMED);
         assertThat(inventory.getTotalStock()).isEqualTo(90);     // 100 - 10
         assertThat(inventory.getReservedStock()).isEqualTo(0);   // 10 - 10
         assertThat(inventory.getAvailableStock()).isEqualTo(90); // 90 - 0
@@ -305,9 +334,11 @@ class InventoryServiceImplTest {
 
     @Test
     void confirmStock_isIdempotent_whenAlreadyConfirmed() {
-        StockReservationDTO request = StockReservationDTO.builder().orderId(orderId).build();
+        StockReservationDTO request = StockReservationDTO.builder()
+                .orderId(orderId).productId(productId).build();
 
-        when(reservationRepository.findByOrderId(orderId)).thenReturn(Optional.of(buildReservation(StockStatus.CONFIRMED)));
+        when(reservationRepository.findByOrderIdAndProductId(orderId, productId))
+                .thenReturn(Optional.of(buildReservation(StockStatus.CONFIRMED)));
         when(productService.getProductByIdOrThrow(productId)).thenReturn(product);
         when(inventoryRepository.findByProductId(productId)).thenReturn(Optional.of(inventory));
 
@@ -319,9 +350,28 @@ class InventoryServiceImplTest {
     }
 
     @Test
+    void confirmStock_throwsIllegalState_whenAlreadyReleased() {
+        StockReservationDTO request = StockReservationDTO.builder()
+                .orderId(orderId).productId(productId).build();
+
+        when(reservationRepository.findByOrderIdAndProductId(orderId, productId))
+                .thenReturn(Optional.of(buildReservation(StockStatus.RELEASED)));
+        when(productService.getProductByIdOrThrow(productId)).thenReturn(product);
+        when(inventoryRepository.findByProductId(productId)).thenReturn(Optional.of(inventory));
+
+        assertThatThrownBy(() -> inventoryService.confirmStock(request))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Cannot confirm");
+        verify(inventoryRepository, never()).save(any());
+        verify(reservationRepository, never()).save(any());
+    }
+
+    @Test
     void confirmStock_throwsResourceNotFound_whenReservationMissing() {
-        StockReservationDTO request = StockReservationDTO.builder().orderId(orderId).build();
-        when(reservationRepository.findByOrderId(orderId)).thenReturn(Optional.empty());
+        StockReservationDTO request = StockReservationDTO.builder()
+                .orderId(orderId).productId(productId).build();
+        when(reservationRepository.findByOrderIdAndProductId(orderId, productId))
+                .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> inventoryService.confirmStock(request))
                 .isInstanceOf(ResourceNotFoundException.class);

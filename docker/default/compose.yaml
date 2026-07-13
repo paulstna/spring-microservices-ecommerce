@@ -124,6 +124,10 @@ services:
       service: microservice-dev-config
     environment:
       SPRING_APPLICATION_NAME: delivery
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    depends_on:
+      kafka:
+        condition: service_healthy
 
   order:
     image: paulstna/order:latest

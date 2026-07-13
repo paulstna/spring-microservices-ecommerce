@@ -12,9 +12,9 @@ public interface IOrderService {
 
     OrderResponseDTO placeOrder(PlaceOrderRequestDTO request);
 
-    OrderResponseDTO getOrderById(UUID orderId);
+    OrderResponseDTO getOrderById(UUID orderId, String correlationId);
 
-    List<OrderResponseDTO> getOrdersByUserId(UUID userId);
+    List<OrderResponseDTO> getOrdersByUserId(UUID userId, String correlationId);
 
     OrderResponseDTO cancelOrder(UUID orderId);
 

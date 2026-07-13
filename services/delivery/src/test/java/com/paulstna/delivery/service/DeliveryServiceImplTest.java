@@ -1,5 +1,6 @@
 package com.paulstna.delivery.service;
 
+import com.paulstna.delivery.event.ShipmentEventPublisher;
 import com.paulstna.delivery.exception.ResourceNotFoundException;
 import com.paulstna.delivery.constants.MessageConstants;
 import com.paulstna.delivery.dto.DeliveryOperationDTO;
@@ -27,6 +28,9 @@ class DeliveryServiceImplTest {
 
     @Mock
     private DeliveryRepository deliveryRepository;
+
+    @Mock
+    private ShipmentEventPublisher shipmentEventPublisher;
 
     @InjectMocks
     private DeliveryServiceImpl deliveryService;
