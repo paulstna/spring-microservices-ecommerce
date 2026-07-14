@@ -25,6 +25,11 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.POST, "/inventory/api/v1/inventory/release").denyAll()
                         .pathMatchers(HttpMethod.POST, "/inventory/api/v1/inventory/confirm").denyAll()
 
+                        // Public storefront: anyone can browse the catalog (list, detail,
+                        // slug page, related, facets) without logging in. Stock levels stay
+                        // behind auth; catalog writes stay ADMIN (rules below).
+                        .pathMatchers(HttpMethod.GET, "/inventory/api/v1/products/**").permitAll()
+
                         .pathMatchers(HttpMethod.GET,    "/inventory/**").authenticated()
                         .pathMatchers(HttpMethod.POST,   "/inventory/**").hasRole("ADMIN")
                         .pathMatchers(HttpMethod.PUT,    "/inventory/**").hasRole("ADMIN")
