@@ -35,6 +35,9 @@ public class ProductSpecifications {
             if (Boolean.TRUE.equals(filter.getFeatured())) {
                 predicates.add(cb.isTrue(root.get("featured")));
             }
+            if (filter.getMinRating() != null) {
+                predicates.add(cb.ge(root.get("averageRating"), filter.getMinRating()));
+            }
             if (hasText(filter.getQ())) {
                 String pattern = "%" + filter.getQ().toLowerCase() + "%";
                 predicates.add(cb.or(

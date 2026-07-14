@@ -6,6 +6,8 @@ import com.paulstna.inventory.product.dto.ProductRequestDTO;
 import com.paulstna.inventory.product.dto.ProductResponseDTO;
 import com.paulstna.inventory.product.repository.ProductRepository;
 import com.paulstna.inventory.product.service.IProductService;
+import com.paulstna.inventory.review.dto.ReviewRequestDTO;
+import com.paulstna.inventory.review.service.IReviewService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
@@ -15,6 +17,7 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Seeds a demo catalog on startup so the storefront (catalog, filters, facets,
@@ -30,6 +33,7 @@ public class DevCatalogSeeder implements CommandLineRunner {
     private final ProductRepository productRepository;
     private final IProductService productService;
     private final IinventoryService inventoryService;
+    private final IReviewService reviewService;
 
     @Override
     public void run(String... args) {
@@ -37,7 +41,7 @@ public class DevCatalogSeeder implements CommandLineRunner {
             return;
         }
 
-        seed("Auriculares Sony WH-1000XM5", "Sony", "electronica", "349.99", "399.99", true, 25,
+        ProductResponseDTO sony = seed("Auriculares Sony WH-1000XM5", "Sony", "electronica", "349.99", "399.99", true, 25,
                 "Auriculares inalámbricos premium con la mejor cancelación de ruido de su clase, "
                         + "30 horas de batería y audio de alta resolución.",
                 Map.of("Conectividad", "Bluetooth 5.2", "Batería", "30 horas",
@@ -65,7 +69,7 @@ public class DevCatalogSeeder implements CommandLineRunner {
                 Map.of("Sensor", "8000 DPI", "Batería", "70 días", "Conectividad", "Bluetooth / USB-C"),
                 "https://picsum.photos/seed/mx-master-1/800/800");
 
-        seed("Laptop Lenovo ThinkPad X1 Carbon", "Lenovo", "computacion", "1449.00", "1649.00", true, 6,
+        ProductResponseDTO lenovo = seed("Laptop Lenovo ThinkPad X1 Carbon", "Lenovo", "computacion", "1449.00", "1649.00", true, 6,
                 "Ultrabook empresarial de 14 pulgadas con Intel Core Ultra 7, 32 GB de RAM y 1 TB SSD.",
                 Map.of("Procesador", "Intel Core Ultra 7", "RAM", "32 GB", "Disco", "1 TB SSD",
                         "Pantalla", "14\" WUXGA", "Peso", "1.12 kg"),
@@ -128,12 +132,21 @@ public class DevCatalogSeeder implements CommandLineRunner {
                 Map.of("Rango", "2 - 24 kg", "Ajuste", "Dial selector", "Incluye", "Par"),
                 "https://picsum.photos/seed/bowflex-1/800/800");
 
+        seedReviews(sony,
+                review(5, "Sonido excelente", "La cancelación de ruido es de otro nivel, se sienten premium."),
+                review(4, "Muy buenos", "Cómodos y con gran batería, aunque el precio es alto."),
+                review(5, "Recomendados", "Los uso a diario para trabajar, aislamiento perfecto."));
+
+        seedReviews(lenovo,
+                review(5, "La mejor laptop de trabajo", "Ligera, rápida y el teclado es insuperable."),
+                review(4, "Sólida", "Rendimiento excelente, la batería dura toda la jornada."));
+
         log.info("Demo catalog seeded with {} products", productRepository.count());
     }
 
-    private void seed(String name, String brand, String category, String price, String compareAtPrice,
-                      boolean featured, int stock, String description, Map<String, String> specs,
-                      String... images) {
+    private ProductResponseDTO seed(String name, String brand, String category, String price, String compareAtPrice,
+                                    boolean featured, int stock, String description, Map<String, String> specs,
+                                    String... images) {
         ProductResponseDTO created = productService.createProduct(ProductRequestDTO.builder()
                 .name(name)
                 .description(description)
@@ -154,5 +167,22 @@ public class DevCatalogSeeder implements CommandLineRunner {
                     .quantity(stock)
                     .build());
         }
+        return created;
+    }
+
+    /**
+     * Seeds a handful of reviews for a product from distinct demo users so the
+     * storefront shows a populated rating summary and histogram. The order
+     * service is not reachable during seeding, so the verified-purchase badge
+     * falls back to false (which is the intended fail-safe behaviour).
+     */
+    private void seedReviews(ProductResponseDTO product, ReviewRequestDTO... reviews) {
+        for (ReviewRequestDTO review : reviews) {
+            reviewService.createReview(product.getId(), UUID.randomUUID(), review, "seed");
+        }
+    }
+
+    private ReviewRequestDTO review(int rating, String title, String comment) {
+        return ReviewRequestDTO.builder().rating(rating).title(title).comment(comment).build();
     }
 }

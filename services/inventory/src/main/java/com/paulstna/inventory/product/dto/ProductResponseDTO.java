@@ -32,6 +32,8 @@ public class ProductResponseDTO {
     // Cover image (first of the gallery), kept for backward compatibility.
     private String imageUrl;
     private Boolean active;
+    private Double averageRating;
+    private Integer reviewCount;
     private Instant createdAt;
     private Instant updatedAt;
 }

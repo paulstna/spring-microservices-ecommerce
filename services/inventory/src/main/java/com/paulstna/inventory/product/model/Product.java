@@ -65,4 +65,14 @@ public class Product extends Auditable {
 
     @Builder.Default
     private Boolean active = true;
+
+    // Denormalized rating: kept in sync by the review module so the catalog can
+    // show/sort/filter by stars without cross-module aggregation on every query.
+    @Builder.Default
+    @Column(nullable = false)
+    private Double averageRating = 0.0;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private Integer reviewCount = 0;
 }

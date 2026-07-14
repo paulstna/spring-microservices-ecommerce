@@ -34,6 +34,12 @@ public class GlobalExceptionHandler {
         return buildError(exception.getMessage(), HttpStatus.CONFLICT, webRequest);
     }
 
+    @ExceptionHandler(ForbiddenOperationException.class)
+    public ResponseEntity<ErrorResponseDTO> handleForbidden(
+            ForbiddenOperationException exception, WebRequest webRequest) {
+        return buildError(exception.getMessage(), HttpStatus.FORBIDDEN, webRequest);
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, String>> handleValidationErrors(
             MethodArgumentNotValidException exception) {

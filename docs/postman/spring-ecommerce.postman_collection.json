@@ -1,712 +1,3148 @@
 {
-  "info": {
-    "_postman_id": "a7e3c1f2-9b4d-4e6a-8c12-paulstna00005",
-    "name": "Spring E-commerce Microservices (paulstna)",
-    "description": "End-to-end del backend con Keycloak RBAC. Todo pasa por el gateway (:8080) salvo Auth (Keycloak :8090) y Eureka (:8761).\n\nRUTAS EXPUESTAS POR EL GATEWAY: /inventory/**, /cart/**, /order/**, /notification/**, /user/** y solo PATCH /delivery/.../status. Payment y el resto de delivery son internos (Feign) y NO se prueban por aqui. reserve/release/confirm estan en denyAll (internos) -> se usan como tests negativos 403.\n\nRBAC: GET inventory = cualquier usuario autenticado; POST/PUT/DELETE inventory y PATCH delivery status = ADMIN.\n\nORDEN SUGERIDO: 0.Auth (USER + ADMIN) -> 2.Catalog (crear producto+stock como ADMIN, probar filtros/facetas/slug/related) -> 3.Inventory -> 4.Cart -> 5.Order (comprar) -> 6.Fulfillment (ADMIN avanza envio) -> 7.Notification -> 8.User -> 9.RBAC/negativos. Los scripts capturan productId, slug, orderId y addressId automaticamente.",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
-  },
-  "auth": {
-    "type": "bearer",
-    "bearer": [ { "key": "token", "value": "{{token}}", "type": "string" } ]
-  },
-  "variable": [
-    { "key": "baseUrl", "value": "http://localhost:8080" },
-    { "key": "keycloakUrl", "value": "http://localhost:8090" },
-    { "key": "eurekaUrl", "value": "http://localhost:8761" },
-    { "key": "correlationId", "value": "postman" },
-    { "key": "userId", "value": "11111111-1111-1111-1111-111111111111" },
-    { "key": "productName", "value": "Auriculares Sony WH-1000XM5" },
-    { "key": "productId", "value": "" },
-    { "key": "slug", "value": "" },
-    { "key": "orderId", "value": "" },
-    { "key": "addressId", "value": "" },
-    { "key": "token", "value": "" },
-    { "key": "adminToken", "value": "" }
-  ],
-  "item": [
-    {
-      "name": "0. Auth",
-      "item": [
-        {
-          "name": "Get USER token (paul)",
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('got a token', () => pm.response.json().access_token !== undefined);",
-            "pm.collectionVariables.set('token', pm.response.json().access_token);"
-          ] } } ],
-          "request": {
-            "auth": { "type": "noauth" },
-            "method": "POST",
-            "header": [],
-            "body": { "mode": "urlencoded", "urlencoded": [
-              { "key": "grant_type", "value": "password" },
-              { "key": "client_id", "value": "ecommerce-app" },
-              { "key": "username", "value": "paul" },
-              { "key": "password", "value": "paul" }
-            ] },
-            "url": { "raw": "{{keycloakUrl}}/realms/ecommerce/protocol/openid-connect/token", "host": ["{{keycloakUrl}}"], "path": ["realms","ecommerce","protocol","openid-connect","token"] }
-          }
-        },
-        {
-          "name": "Get ADMIN token (admin)",
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('got a token', () => pm.response.json().access_token !== undefined);",
-            "pm.collectionVariables.set('adminToken', pm.response.json().access_token);"
-          ] } } ],
-          "request": {
-            "auth": { "type": "noauth" },
-            "method": "POST",
-            "header": [],
-            "body": { "mode": "urlencoded", "urlencoded": [
-              { "key": "grant_type", "value": "password" },
-              { "key": "client_id", "value": "ecommerce-app" },
-              { "key": "username", "value": "admin" },
-              { "key": "password", "value": "admin" }
-            ] },
-            "url": { "raw": "{{keycloakUrl}}/realms/ecommerce/protocol/openid-connect/token", "host": ["{{keycloakUrl}}"], "path": ["realms","ecommerce","protocol","openid-connect","token"] }
-          }
-        }
-      ]
-    },
-    {
-      "name": "1. Health",
-      "item": [
-        {
-          "name": "Order health (gateway)",
-          "request": { "auth": { "type": "noauth" }, "method": "GET", "header": [],
-            "url": { "raw": "{{baseUrl}}/order/actuator/health", "host": ["{{baseUrl}}"], "path": ["order","actuator","health"] } }
-        },
-        {
-          "name": "Inventory health (gateway)",
-          "request": { "auth": { "type": "noauth" }, "method": "GET", "header": [],
-            "url": { "raw": "{{baseUrl}}/inventory/actuator/health", "host": ["{{baseUrl}}"], "path": ["inventory","actuator","health"] } }
-        },
-        {
-          "name": "Eureka apps",
-          "request": { "auth": { "type": "noauth" }, "method": "GET", "header": [ { "key": "Accept", "value": "application/json" } ],
-            "url": { "raw": "{{eurekaUrl}}/eureka/apps", "host": ["{{eurekaUrl}}"], "path": ["eureka","apps"] } }
-        }
-      ]
-    },
-    {
-      "name": "2. Catalog - Products (Bloque 2)",
-      "description": "Catalogo enriquecido: brand, sku, slug, compareAtPrice, featured, specs (JSON) e imagenes. Busqueda paginada con filtros combinables, facetas (categorias/marcas), pagina por slug y relacionados.",
-      "item": [
-        {
-          "name": "Create product [ADMIN]",
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('status 201', () => pm.response.code === 201);",
-            "const b = pm.response.json();",
-            "pm.collectionVariables.set('productId', b.id);",
-            "pm.collectionVariables.set('slug', b.slug);",
-            "pm.test('slug generated', () => b.slug && b.slug.length > 0);",
-            "pm.test('sku generated', () => b.sku && b.sku.startsWith('SKU-'));",
-            "pm.test('specs persisted', () => b.specs && b.specs['Bateria'] === '30 horas');",
-            "pm.test('images persisted', () => Array.isArray(b.images) && b.images.length === 3);",
-            "pm.test('imageUrl = cover (first image)', () => b.imageUrl === b.images[0]);",
-            "console.log('productId =', b.id, '| slug =', b.slug, '| sku =', b.sku);"
-          ] } } ],
-          "request": {
-            "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{adminToken}}", "type": "string" } ] },
-            "method": "POST",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"{{productName}}\",\n  \"description\": \"Auriculares inalambricos premium con la mejor cancelacion de ruido de su clase, 30 horas de bateria y audio de alta resolucion.\",\n  \"price\": 349.99,\n  \"compareAtPrice\": 399.99,\n  \"category\": \"electronica\",\n  \"brand\": \"Sony\",\n  \"featured\": true,\n  \"specs\": {\n    \"Conectividad\": \"Bluetooth 5.2\",\n    \"Bateria\": \"30 horas\",\n    \"Cancelacion de ruido\": \"Activa (ANC)\",\n    \"Peso\": \"250 g\"\n  },\n  \"images\": [\n    \"https://picsum.photos/seed/sony-xm5-1/800/800\",\n    \"https://picsum.photos/seed/sony-xm5-2/800/800\",\n    \"https://picsum.photos/seed/sony-xm5-3/800/800\"\n  ]\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/products", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","products"] }
-          }
-        },
-        {
-          "name": "Create inventory (100 units) [ADMIN]",
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('available is 100', () => pm.response.json().availableStock === 100);"
-          ] } } ],
-          "request": {
-            "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{adminToken}}", "type": "string" } ] },
-            "method": "POST",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 100\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/inventory", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","inventory"] }
-          }
-        },
-        {
-          "name": "Search products (paginado)",
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "const b = pm.response.json();",
-            "pm.test('page envelope present', () => b.content !== undefined && b.totalElements !== undefined && b.hasNext !== undefined);"
-          ] } } ],
-          "request": {
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/products?page=0&size=20", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","products"], "query": [ { "key": "page", "value": "0" }, { "key": "size", "value": "20" } ] }
-          }
-        },
-        {
-          "name": "Search: filtro por categoria",
-          "request": {
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/products?category=electronica", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","products"], "query": [ { "key": "category", "value": "electronica" } ] }
-          }
-        },
-        {
-          "name": "Search: filtro por marca",
-          "request": {
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/products?brand=Sony", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","products"], "query": [ { "key": "brand", "value": "Sony" } ] }
-          }
-        },
-        {
-          "name": "Search: rango de precio",
-          "request": {
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/products?minPrice=100&maxPrice=500", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","products"], "query": [ { "key": "minPrice", "value": "100" }, { "key": "maxPrice", "value": "500" } ] }
-          }
-        },
-        {
-          "name": "Search: texto libre (q)",
-          "request": {
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/products?q=sony", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","products"], "query": [ { "key": "q", "value": "sony" } ] }
-          }
-        },
-        {
-          "name": "Search: solo en stock (inStock=true)",
-          "request": {
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/products?inStock=true", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","products"], "query": [ { "key": "inStock", "value": "true" } ] }
-          }
-        },
-        {
-          "name": "Search: destacados (featured=true)",
-          "request": {
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/products?featured=true", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","products"], "query": [ { "key": "featured", "value": "true" } ] }
-          }
-        },
-        {
-          "name": "Search: combinado + orden (sort=price,asc)",
-          "request": {
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/products?category=electronica&inStock=true&sort=price,asc&page=0&size=10", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","products"], "query": [ { "key": "category", "value": "electronica" }, { "key": "inStock", "value": "true" }, { "key": "sort", "value": "price,asc" }, { "key": "page", "value": "0" }, { "key": "size", "value": "10" } ] }
-          }
-        },
-        {
-          "name": "Facetas: categorias (con conteo)",
-          "request": {
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/products/categories", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","products","categories"] }
-          }
-        },
-        {
-          "name": "Facetas: marcas (con conteo)",
-          "request": {
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/products/brands", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","products","brands"] }
-          }
-        },
-        {
-          "name": "Get product by id",
-          "request": {
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/products/{{productId}}", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","products","{{productId}}"] }
-          }
-        },
-        {
-          "name": "Get product by slug (pagina de producto)",
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('same product as by id', () => pm.response.json().id === pm.collectionVariables.get('productId'));"
-          ] } } ],
-          "request": {
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/products/slug/{{slug}}", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","products","slug","{{slug}}"] }
-          }
-        },
-        {
-          "name": "Get related products (misma categoria)",
-          "request": {
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/products/{{productId}}/related", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","products","{{productId}}","related"] }
-          }
-        },
-        {
-          "name": "Update product [ADMIN]",
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('status 200', () => pm.response.code === 200);",
-            "pm.test('price updated', () => pm.response.json().price === 329.99);",
-            "pm.test('slug is stable', () => pm.response.json().slug === pm.collectionVariables.get('slug'));"
-          ] } } ],
-          "request": {
-            "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{adminToken}}", "type": "string" } ] },
-            "method": "PUT",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" }, { "key": "X-paulstna-User-ID", "value": "{{userId}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"{{productName}}\",\n  \"description\": \"Auriculares inalambricos premium con ANC lider y 30 horas de bateria. (precio actualizado)\",\n  \"price\": 329.99,\n  \"compareAtPrice\": 399.99,\n  \"category\": \"electronica\",\n  \"brand\": \"Sony\",\n  \"featured\": true,\n  \"specs\": {\n    \"Conectividad\": \"Bluetooth 5.2\",\n    \"Bateria\": \"30 horas\"\n  },\n  \"images\": [\n    \"https://picsum.photos/seed/sony-xm5-1/800/800\",\n    \"https://picsum.photos/seed/sony-xm5-2/800/800\"\n  ]\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/products/{{productId}}", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","products","{{productId}}"] }
-          }
-        },
-        {
-          "name": "Create product - compareAtPrice invalido -> 400",
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('validation rejected (400)', () => pm.response.code === 400);"
-          ] } } ],
-          "request": {
-            "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{adminToken}}", "type": "string" } ] },
-            "method": "POST",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Producto invalido\",\n  \"description\": \"compareAtPrice menor que price debe fallar la validacion\",\n  \"price\": 100.00,\n  \"compareAtPrice\": 50.00,\n  \"category\": \"electronica\"\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/products", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","products"] }
-          }
-        }
-      ]
-    },
-    {
-      "name": "3. Inventory (stock)",
-      "item": [
-        {
-          "name": "Get stock by product",
-          "request": {
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/inventory/{{productId}}", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","inventory","{{productId}}"] }
-          }
-        },
-        {
-          "name": "Add stock (+50) [ADMIN]",
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('status 200', () => pm.response.code === 200);"
-          ] } } ],
-          "request": {
-            "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{adminToken}}", "type": "string" } ] },
-            "method": "PUT",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 50\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/inventory/{{productId}}/add", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","inventory","{{productId}}","add"] }
-          }
-        },
-        {
-          "name": "Check stock",
-          "request": {
-            "method": "POST",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 5\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/inventory/check", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","inventory","check"] }
-          }
-        },
-        {
-          "name": "Reserve via gateway -> 403 (interno)",
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('reserve is internal only (403)', () => pm.response.code === 403);"
-          ] } } ],
-          "request": {
-            "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{adminToken}}", "type": "string" } ] },
-            "method": "POST",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"orderId\": \"22222222-2222-2222-2222-222222222222\",\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 1\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/inventory/reserve", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","inventory","reserve"] }
-          }
-        }
-      ]
-    },
-    {
-      "name": "4. Cart (Redis)",
-      "item": [
-        {
-          "name": "Add item",
-          "request": {
-            "method": "POST",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"productName\": \"{{productName}}\",\n  \"quantity\": 2,\n  \"unitPrice\": 329.99\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/cart/api/v1/carts/{{userId}}/items", "host": ["{{baseUrl}}"], "path": ["cart","api","v1","carts","{{userId}}","items"] }
-          }
-        },
-        {
-          "name": "Get cart",
-          "request": {
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/cart/api/v1/carts/{{userId}}", "host": ["{{baseUrl}}"], "path": ["cart","api","v1","carts","{{userId}}"] }
-          }
-        },
-        {
-          "name": "Update item quantity",
-          "request": {
-            "method": "PUT",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"quantity\": 1\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/cart/api/v1/carts/{{userId}}/items/{{productId}}", "host": ["{{baseUrl}}"], "path": ["cart","api","v1","carts","{{userId}}","items","{{productId}}"] }
-          }
-        },
-        {
-          "name": "Remove item",
-          "request": {
-            "method": "DELETE",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/cart/api/v1/carts/{{userId}}/items/{{productId}}", "host": ["{{baseUrl}}"], "path": ["cart","api","v1","carts","{{userId}}","items","{{productId}}"] }
-          }
-        },
-        {
-          "name": "Clear cart",
-          "request": {
-            "method": "DELETE",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/cart/api/v1/carts/{{userId}}", "host": ["{{baseUrl}}"], "path": ["cart","api","v1","carts","{{userId}}"] }
-          }
-        }
-      ]
-    },
-    {
-      "name": "5. Order (saga + Kafka)",
-      "item": [
-        {
-          "name": "Place order - HAPPY (CONFIRMED)",
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('status CONFIRMED', () => pm.response.json().status === 'CONFIRMED');",
-            "pm.collectionVariables.set('orderId', pm.response.json().orderId);",
-            "console.log('orderId =', pm.response.json().orderId);"
-          ] } } ],
-          "request": {
-            "method": "POST",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"currency\": \"USD\",\n  \"paymentMethod\": \"CREDIT_CARD\",\n  \"recipientName\": \"Paul\",\n  \"street\": \"Av. Amazonas 123\",\n  \"city\": \"Quito\",\n  \"state\": \"Pichincha\",\n  \"postalCode\": \"170123\",\n  \"country\": \"EC\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"productName\": \"{{productName}}\", \"quantity\": 1, \"unitPrice\": 329.99 }\n  ]\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/order/api/v1/orders", "host": ["{{baseUrl}}"], "path": ["order","api","v1","orders"] }
-          }
-        },
-        {
-          "name": "Get order by id (muestra shipmentInfo)",
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('shipmentInfo present', () => pm.response.json().shipmentInfo !== undefined);"
-          ] } } ],
-          "request": {
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/order/api/v1/orders/{{orderId}}", "host": ["{{baseUrl}}"], "path": ["order","api","v1","orders","{{orderId}}"] }
-          }
-        },
-        {
-          "name": "Get orders by user (con shipmentInfo)",
-          "request": {
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/order/api/v1/orders/user/{{userId}}", "host": ["{{baseUrl}}"], "path": ["order","api","v1","orders","user","{{userId}}"] }
-          }
-        },
-        {
-          "name": "Cancel order",
-          "request": {
-            "method": "POST",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/order/api/v1/orders/{{orderId}}/cancel", "host": ["{{baseUrl}}"], "path": ["order","api","v1","orders","{{orderId}}","cancel"] }
-          }
-        },
-        {
-          "name": "Fallos de saga (compensacion)",
-          "description": "La saga corre sincrona dentro de POST /orders y SIEMPRE responde 201: el resultado se lee en body.status (FAILED) y body.failureReason. Cada caso deja stock/pago consistentes gracias a la compensacion (release / refund). Requiere {{productId}} con stock (carpeta 2). Estos casos NO tocan {{orderId}} del happy path.\n\nDisparadores deterministas:\n- OUT_OF_STOCK: cantidad > stock disponible (falla en la reserva; no llega a pago).\n- PAYMENT_FAILED: total > 999999 (limite de la pasarela simulada); reserva OK -> pago rechazado -> release de inventario.\n- DELIVERY_FAILED: pais no cubierto (no en US/EC/ES/MX); reserva + pago OK -> envio falla -> refund + release.\n- SAGA_ERROR: excepcion inesperada (ej. un servicio caido). No se puede forzar por body; ver instrucciones en su request.",
-          "item": [
-            {
-              "name": "OUT_OF_STOCK (cantidad > stock)",
-              "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-                "const b = pm.response.json();",
-                "pm.test('status 201 (saga responde la orden)', () => pm.response.code === 201);",
-                "pm.test('order FAILED', () => b.status === 'FAILED');",
-                "pm.test('reason OUT_OF_STOCK', () => b.failureReason === 'OUT_OF_STOCK');"
-              ] } } ],
-              "request": {
-                "method": "POST",
-                "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-                "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"currency\": \"USD\",\n  \"paymentMethod\": \"CREDIT_CARD\",\n  \"recipientName\": \"Paul\",\n  \"street\": \"Av. Amazonas 123\",\n  \"city\": \"Quito\",\n  \"state\": \"Pichincha\",\n  \"postalCode\": \"170123\",\n  \"country\": \"EC\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"productName\": \"{{productName}}\", \"quantity\": 100000, \"unitPrice\": 329.99 }\n  ]\n}", "options": { "raw": { "language": "json" } } },
-                "url": { "raw": "{{baseUrl}}/order/api/v1/orders", "host": ["{{baseUrl}}"], "path": ["order","api","v1","orders"] }
-              }
-            },
-            {
-              "name": "PAYMENT_FAILED (total > limite pasarela)",
-              "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-                "const b = pm.response.json();",
-                "pm.test('status 201', () => pm.response.code === 201);",
-                "pm.test('order FAILED', () => b.status === 'FAILED');",
-                "pm.test('reason PAYMENT_FAILED', () => b.failureReason === 'PAYMENT_FAILED');"
-              ] } } ],
-              "request": {
-                "method": "POST",
-                "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-                "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"currency\": \"USD\",\n  \"paymentMethod\": \"CREDIT_CARD\",\n  \"recipientName\": \"Paul\",\n  \"street\": \"Av. Amazonas 123\",\n  \"city\": \"Quito\",\n  \"state\": \"Pichincha\",\n  \"postalCode\": \"170123\",\n  \"country\": \"EC\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"productName\": \"{{productName}}\", \"quantity\": 1, \"unitPrice\": 1000000.00 }\n  ]\n}", "options": { "raw": { "language": "json" } } },
-                "url": { "raw": "{{baseUrl}}/order/api/v1/orders", "host": ["{{baseUrl}}"], "path": ["order","api","v1","orders"] }
-              }
-            },
-            {
-              "name": "DELIVERY_FAILED (pais no cubierto)",
-              "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-                "const b = pm.response.json();",
-                "pm.test('status 201', () => pm.response.code === 201);",
-                "pm.test('order FAILED', () => b.status === 'FAILED');",
-                "pm.test('reason DELIVERY_FAILED', () => b.failureReason === 'DELIVERY_FAILED');"
-              ] } } ],
-              "request": {
-                "method": "POST",
-                "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-                "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"currency\": \"USD\",\n  \"paymentMethod\": \"CREDIT_CARD\",\n  \"recipientName\": \"Paul\",\n  \"street\": \"Rua Augusta 100\",\n  \"city\": \"Sao Paulo\",\n  \"state\": \"SP\",\n  \"postalCode\": \"01000-000\",\n  \"country\": \"BR\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"productName\": \"{{productName}}\", \"quantity\": 1, \"unitPrice\": 329.99 }\n  ]\n}", "options": { "raw": { "language": "json" } } },
-                "url": { "raw": "{{baseUrl}}/order/api/v1/orders", "host": ["{{baseUrl}}"], "path": ["order","api","v1","orders"] }
-              }
-            },
-            {
-              "name": "SAGA_ERROR (manual: servicio caido)",
-              "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-                "// Solo pasara si un downstream esta caido (ver descripcion). Con todo arriba da CONFIRMED.",
-                "const b = pm.response.json();",
-                "pm.test('status 201', () => pm.response.code === 201);",
-                "if (b.status === 'FAILED') {",
-                "  pm.test('reason SAGA_ERROR', () => b.failureReason === 'SAGA_ERROR');",
-                "} else {",
-                "  console.log('Todos los servicios arriba -> orden', b.status, '. Para forzar SAGA_ERROR detén payment o delivery y reenvía.');",
-                "}"
-              ] } } ],
-              "request": {
-                "method": "POST",
-                "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-                "description": "SAGA_ERROR = excepcion inesperada en el flujo (rama catch). No se dispara por el body. Para provocarlo: deten el servicio de payment (o delivery/inventory) y reenvia esta orden -> el Feign lanza excepcion -> la saga compensa (refund si ya autorizo + release) y marca la orden FAILED(SAGA_ERROR). Con todos los servicios arriba esta orden se CONFIRMA normalmente.",
-                "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"currency\": \"USD\",\n  \"paymentMethod\": \"CREDIT_CARD\",\n  \"recipientName\": \"Paul\",\n  \"street\": \"Av. Amazonas 123\",\n  \"city\": \"Quito\",\n  \"state\": \"Pichincha\",\n  \"postalCode\": \"170123\",\n  \"country\": \"EC\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"productName\": \"{{productName}}\", \"quantity\": 1, \"unitPrice\": 329.99 }\n  ]\n}", "options": { "raw": { "language": "json" } } },
-                "url": { "raw": "{{baseUrl}}/order/api/v1/orders", "host": ["{{baseUrl}}"], "path": ["order","api","v1","orders"] }
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "6. Fulfillment (shipment tracking)",
-      "item": [
-        {
-          "name": "Advance shipment -> PREPARING [ADMIN]",
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('status PREPARING', () => pm.response.json().status === 'PREPARING');"
-          ] } } ],
-          "request": {
-            "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{adminToken}}", "type": "string" } ] },
-            "method": "PATCH",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"status\": \"PREPARING\"\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/delivery/api/v1/deliveries/{{orderId}}/status", "host": ["{{baseUrl}}"], "path": ["delivery","api","v1","deliveries","{{orderId}}","status"] }
-          }
-        },
-        {
-          "name": "Advance shipment -> SHIPPED [ADMIN]",
-          "request": {
-            "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{adminToken}}", "type": "string" } ] },
-            "method": "PATCH",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"status\": \"SHIPPED\"\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/delivery/api/v1/deliveries/{{orderId}}/status", "host": ["{{baseUrl}}"], "path": ["delivery","api","v1","deliveries","{{orderId}}","status"] }
-          }
-        },
-        {
-          "name": "Advance shipment -> IN_TRANSIT [ADMIN]",
-          "request": {
-            "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{adminToken}}", "type": "string" } ] },
-            "method": "PATCH",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"status\": \"IN_TRANSIT\"\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/delivery/api/v1/deliveries/{{orderId}}/status", "host": ["{{baseUrl}}"], "path": ["delivery","api","v1","deliveries","{{orderId}}","status"] }
-          }
-        },
-        {
-          "name": "Advance shipment -> DELIVERED [ADMIN]",
-          "request": {
-            "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{adminToken}}", "type": "string" } ] },
-            "method": "PATCH",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"status\": \"DELIVERED\"\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/delivery/api/v1/deliveries/{{orderId}}/status", "host": ["{{baseUrl}}"], "path": ["delivery","api","v1","deliveries","{{orderId}}","status"] }
-          }
-        },
-        {
-          "name": "Invalid jump CREATED->DELIVERED -> expect 409",
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('invalid transition rejected (409)', () => pm.response.code === 409);"
-          ] } } ],
-          "request": {
-            "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{adminToken}}", "type": "string" } ] },
-            "method": "PATCH",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"status\": \"DELIVERED\"\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/delivery/api/v1/deliveries/{{orderId}}/status", "host": ["{{baseUrl}}"], "path": ["delivery","api","v1","deliveries","{{orderId}}","status"] }
-          }
-        },
-        {
-          "name": "USER tries to advance shipment -> expect 403",
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('USER forbidden from shipment admin (403)', () => pm.response.code === 403);"
-          ] } } ],
-          "request": {
-            "method": "PATCH",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"status\": \"PREPARING\"\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/delivery/api/v1/deliveries/{{orderId}}/status", "host": ["{{baseUrl}}"], "path": ["delivery","api","v1","deliveries","{{orderId}}","status"] }
-          }
-        }
-      ]
-    },
-    {
-      "name": "7. Notification",
-      "item": [
-        {
-          "name": "Get notifications by user",
-          "request": {
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/notification/api/v1/notifications/user/{{userId}}", "host": ["{{baseUrl}}"], "path": ["notification","api","v1","notifications","user","{{userId}}"] }
-          }
-        }
-      ]
-    },
-    {
-      "name": "8. User (profile + addresses)",
-      "description": "El gateway NO inyecta el user id: el cliente envia X-paulstna-User-ID. Aqui usamos {{userId}}.",
-      "item": [
-        {
-          "name": "Create my profile",
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('status 201 (o 409 si ya existe)', () => [201,409].includes(pm.response.code));"
-          ] } } ],
-          "request": {
-            "method": "POST",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" }, { "key": "X-paulstna-User-ID", "value": "{{userId}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"email\": \"paul@example.com\",\n  \"username\": \"paul\",\n  \"firstName\": \"Paul\",\n  \"lastName\": \"Santana\",\n  \"phoneNumber\": \"+593987654321\",\n  \"birthdate\": \"1998-05-14\"\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/user/api/v1/profiles", "host": ["{{baseUrl}}"], "path": ["user","api","v1","profiles"] }
-          }
-        },
-        {
-          "name": "Get my profile",
-          "request": {
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" }, { "key": "X-paulstna-User-ID", "value": "{{userId}}" } ],
-            "url": { "raw": "{{baseUrl}}/user/api/v1/profiles/me", "host": ["{{baseUrl}}"], "path": ["user","api","v1","profiles","me"] }
-          }
-        },
-        {
-          "name": "Update my profile",
-          "request": {
-            "method": "PUT",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" }, { "key": "X-paulstna-User-ID", "value": "{{userId}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"email\": \"paul@example.com\",\n  \"username\": \"paul\",\n  \"firstName\": \"Paul\",\n  \"lastName\": \"Santana Dev\",\n  \"phoneNumber\": \"+593987654321\",\n  \"birthdate\": \"1998-05-14\"\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/user/api/v1/profiles/me", "host": ["{{baseUrl}}"], "path": ["user","api","v1","profiles","me"] }
-          }
-        },
-        {
-          "name": "Create address",
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('status 201', () => pm.response.code === 201);",
-            "pm.collectionVariables.set('addressId', pm.response.json().id);"
-          ] } } ],
-          "request": {
-            "method": "POST",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" }, { "key": "X-paulstna-User-ID", "value": "{{userId}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"alias\": \"Casa\",\n  \"street\": \"Av. Amazonas 123\",\n  \"city\": \"Quito\",\n  \"state\": \"Pichincha\",\n  \"postalCode\": \"170123\",\n  \"countryCode\": \"EC\",\n  \"instructions\": \"Timbre 2B\",\n  \"isDefault\": true\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/user/api/v1/profiles/me/addresses", "host": ["{{baseUrl}}"], "path": ["user","api","v1","profiles","me","addresses"] }
-          }
-        },
-        {
-          "name": "List my addresses",
-          "request": {
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" }, { "key": "X-paulstna-User-ID", "value": "{{userId}}" } ],
-            "url": { "raw": "{{baseUrl}}/user/api/v1/profiles/me/addresses", "host": ["{{baseUrl}}"], "path": ["user","api","v1","profiles","me","addresses"] }
-          }
-        },
-        {
-          "name": "Get address by id",
-          "request": {
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" }, { "key": "X-paulstna-User-ID", "value": "{{userId}}" } ],
-            "url": { "raw": "{{baseUrl}}/user/api/v1/profiles/me/addresses/{{addressId}}", "host": ["{{baseUrl}}"], "path": ["user","api","v1","profiles","me","addresses","{{addressId}}"] }
-          }
-        },
-        {
-          "name": "Update address",
-          "request": {
-            "method": "PUT",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" }, { "key": "X-paulstna-User-ID", "value": "{{userId}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"alias\": \"Casa\",\n  \"street\": \"Av. Amazonas 456\",\n  \"city\": \"Quito\",\n  \"state\": \"Pichincha\",\n  \"postalCode\": \"170124\",\n  \"countryCode\": \"EC\",\n  \"instructions\": \"Timbre 3C\",\n  \"isDefault\": true\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/user/api/v1/profiles/me/addresses/{{addressId}}", "host": ["{{baseUrl}}"], "path": ["user","api","v1","profiles","me","addresses","{{addressId}}"] }
-          }
-        },
-        {
-          "name": "Set address as default",
-          "request": {
-            "method": "PUT",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" }, { "key": "X-paulstna-User-ID", "value": "{{userId}}" } ],
-            "url": { "raw": "{{baseUrl}}/user/api/v1/profiles/me/addresses/{{addressId}}/default", "host": ["{{baseUrl}}"], "path": ["user","api","v1","profiles","me","addresses","{{addressId}}","default"] }
-          }
-        },
-        {
-          "name": "Delete address",
-          "request": {
-            "method": "DELETE",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" }, { "key": "X-paulstna-User-ID", "value": "{{userId}}" } ],
-            "url": { "raw": "{{baseUrl}}/user/api/v1/profiles/me/addresses/{{addressId}}", "host": ["{{baseUrl}}"], "path": ["user","api","v1","profiles","me","addresses","{{addressId}}"] }
-          }
-        }
-      ]
-    },
-    {
-      "name": "9. RBAC / negativos",
-      "item": [
-        {
-          "name": "USER crea producto -> 403",
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('USER forbidden from creating catalog (403)', () => pm.response.code === 403);"
-          ] } } ],
-          "request": {
-            "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{token}}", "type": "string" } ] },
-            "method": "POST",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Intento no autorizado\",\n  \"description\": \"un USER no deberia poder crear productos\",\n  \"price\": 10.00,\n  \"category\": \"electronica\"\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/products", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","products"] }
-          }
-        },
-        {
-          "name": "Anonimo navega catalogo -> 200 (publico)",
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('catalog is public (200)', () => pm.response.code === 200);"
-          ] } } ],
-          "request": {
-            "auth": { "type": "noauth" },
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/products", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","products"] }
-          }
-        },
-        {
-          "name": "Anonimo ve stock -> 401 (protegido)",
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('stock levels require auth (401)', () => pm.response.code === 401);"
-          ] } } ],
-          "request": {
-            "auth": { "type": "noauth" },
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/inventory/api/v1/inventory/{{productId}}", "host": ["{{baseUrl}}"], "path": ["inventory","api","v1","inventory","{{productId}}"] }
-          }
-        },
-        {
-          "name": "Anonimo ve carrito -> 401 (protegido)",
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('unauthenticated rejected (401)', () => pm.response.code === 401);"
-          ] } } ],
-          "request": {
-            "auth": { "type": "noauth" },
-            "method": "GET",
-            "header": [ { "key": "X-paulstna-Correlation-ID", "value": "{{correlationId}}" } ],
-            "url": { "raw": "{{baseUrl}}/cart/api/v1/carts/{{userId}}", "host": ["{{baseUrl}}"], "path": ["cart","api","v1","carts","{{userId}}"] }
-          }
-        }
-      ]
-    }
+ "info": {
+  "_postman_id": "a7e3c1f2-9b4d-4e6a-8c12-paulstna00005",
+  "name": "Spring E-commerce Microservices (paulstna)",
+  "description": "End-to-end del backend con Keycloak RBAC. Todo pasa por el gateway (:8080) salvo Auth (Keycloak :8090) y Eureka (:8761).\n\nRUTAS EXPUESTAS POR EL GATEWAY: /inventory/**, /cart/**, /order/**, /notification/**, /user/** y solo PATCH /delivery/.../status. Payment y el resto de delivery son internos (Feign) y NO se prueban por aqui. reserve/release/confirm estan en denyAll (internos) -> se usan como tests negativos 403.\n\nRBAC: GET inventory = cualquier usuario autenticado; POST/PUT/DELETE inventory y PATCH delivery status = ADMIN.\n\nORDEN SUGERIDO: 0.Auth (USER + ADMIN) -> 2.Catalog (crear producto+stock como ADMIN, probar filtros/facetas/slug/related) -> 3.Inventory -> 4.Cart -> 5.Order (comprar) -> 6.Fulfillment (ADMIN avanza envio) -> 7.Notification -> 8.User -> 9.RBAC/negativos. Los scripts capturan productId, slug, orderId y addressId automaticamente.",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "auth": {
+  "type": "bearer",
+  "bearer": [
+   {
+    "key": "token",
+    "value": "{{token}}",
+    "type": "string"
+   }
   ]
+ },
+ "variable": [
+  {
+   "key": "baseUrl",
+   "value": "http://localhost:8080"
+  },
+  {
+   "key": "keycloakUrl",
+   "value": "http://localhost:8090"
+  },
+  {
+   "key": "eurekaUrl",
+   "value": "http://localhost:8761"
+  },
+  {
+   "key": "correlationId",
+   "value": "postman"
+  },
+  {
+   "key": "userId",
+   "value": "11111111-1111-1111-1111-111111111111"
+  },
+  {
+   "key": "productName",
+   "value": "Auriculares Sony WH-1000XM5"
+  },
+  {
+   "key": "productId",
+   "value": ""
+  },
+  {
+   "key": "slug",
+   "value": ""
+  },
+  {
+   "key": "orderId",
+   "value": ""
+  },
+  {
+   "key": "addressId",
+   "value": ""
+  },
+  {
+   "key": "token",
+   "value": ""
+  },
+  {
+   "key": "adminToken",
+   "value": ""
+  },
+  {
+   "key": "reviewId",
+   "value": ""
+  }
+ ],
+ "item": [
+  {
+   "name": "0. Auth",
+   "item": [
+    {
+     "name": "Get USER token (paul)",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('got a token', () => pm.response.json().access_token !== undefined);",
+         "pm.collectionVariables.set('token', pm.response.json().access_token);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "noauth"
+      },
+      "method": "POST",
+      "header": [],
+      "body": {
+       "mode": "urlencoded",
+       "urlencoded": [
+        {
+         "key": "grant_type",
+         "value": "password"
+        },
+        {
+         "key": "client_id",
+         "value": "ecommerce-app"
+        },
+        {
+         "key": "username",
+         "value": "paul"
+        },
+        {
+         "key": "password",
+         "value": "paul"
+        }
+       ]
+      },
+      "url": {
+       "raw": "{{keycloakUrl}}/realms/ecommerce/protocol/openid-connect/token",
+       "host": [
+        "{{keycloakUrl}}"
+       ],
+       "path": [
+        "realms",
+        "ecommerce",
+        "protocol",
+        "openid-connect",
+        "token"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Get ADMIN token (admin)",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('got a token', () => pm.response.json().access_token !== undefined);",
+         "pm.collectionVariables.set('adminToken', pm.response.json().access_token);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "noauth"
+      },
+      "method": "POST",
+      "header": [],
+      "body": {
+       "mode": "urlencoded",
+       "urlencoded": [
+        {
+         "key": "grant_type",
+         "value": "password"
+        },
+        {
+         "key": "client_id",
+         "value": "ecommerce-app"
+        },
+        {
+         "key": "username",
+         "value": "admin"
+        },
+        {
+         "key": "password",
+         "value": "admin"
+        }
+       ]
+      },
+      "url": {
+       "raw": "{{keycloakUrl}}/realms/ecommerce/protocol/openid-connect/token",
+       "host": [
+        "{{keycloakUrl}}"
+       ],
+       "path": [
+        "realms",
+        "ecommerce",
+        "protocol",
+        "openid-connect",
+        "token"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "1. Health",
+   "item": [
+    {
+     "name": "Order health (gateway)",
+     "request": {
+      "auth": {
+       "type": "noauth"
+      },
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{baseUrl}}/order/actuator/health",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "order",
+        "actuator",
+        "health"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Inventory health (gateway)",
+     "request": {
+      "auth": {
+       "type": "noauth"
+      },
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/actuator/health",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "actuator",
+        "health"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Eureka apps",
+     "request": {
+      "auth": {
+       "type": "noauth"
+      },
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{eurekaUrl}}/eureka/apps",
+       "host": [
+        "{{eurekaUrl}}"
+       ],
+       "path": [
+        "eureka",
+        "apps"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "2. Catalog - Products (Bloque 2)",
+   "description": "Catalogo enriquecido: brand, sku, slug, compareAtPrice, featured, specs (JSON) e imagenes. Busqueda paginada con filtros combinables, facetas (categorias/marcas), pagina por slug y relacionados.",
+   "item": [
+    {
+     "name": "Create product [ADMIN]",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 201', () => pm.response.code === 201);",
+         "const b = pm.response.json();",
+         "pm.collectionVariables.set('productId', b.id);",
+         "pm.collectionVariables.set('slug', b.slug);",
+         "pm.test('slug generated', () => b.slug && b.slug.length > 0);",
+         "pm.test('sku generated', () => b.sku && b.sku.startsWith('SKU-'));",
+         "pm.test('specs persisted', () => b.specs && b.specs['Bateria'] === '30 horas');",
+         "pm.test('images persisted', () => Array.isArray(b.images) && b.images.length === 3);",
+         "pm.test('imageUrl = cover (first image)', () => b.imageUrl === b.images[0]);",
+         "console.log('productId =', b.id, '| slug =', b.slug, '| sku =', b.sku);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{adminToken}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"name\": \"{{productName}}\",\n  \"description\": \"Auriculares inalambricos premium con la mejor cancelacion de ruido de su clase, 30 horas de bateria y audio de alta resolucion.\",\n  \"price\": 349.99,\n  \"compareAtPrice\": 399.99,\n  \"category\": \"electronica\",\n  \"brand\": \"Sony\",\n  \"featured\": true,\n  \"specs\": {\n    \"Conectividad\": \"Bluetooth 5.2\",\n    \"Bateria\": \"30 horas\",\n    \"Cancelacion de ruido\": \"Activa (ANC)\",\n    \"Peso\": \"250 g\"\n  },\n  \"images\": [\n    \"https://picsum.photos/seed/sony-xm5-1/800/800\",\n    \"https://picsum.photos/seed/sony-xm5-2/800/800\",\n    \"https://picsum.photos/seed/sony-xm5-3/800/800\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Create inventory (100 units) [ADMIN]",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('available is 100', () => pm.response.json().availableStock === 100);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{adminToken}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 100\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/inventory",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "inventory"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Search products (paginado)",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "const b = pm.response.json();",
+         "pm.test('page envelope present', () => b.content !== undefined && b.totalElements !== undefined && b.hasNext !== undefined);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products?page=0&size=20",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products"
+       ],
+       "query": [
+        {
+         "key": "page",
+         "value": "0"
+        },
+        {
+         "key": "size",
+         "value": "20"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Search: filtro por categoria",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products?category=electronica",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products"
+       ],
+       "query": [
+        {
+         "key": "category",
+         "value": "electronica"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Search: filtro por marca",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products?brand=Sony",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products"
+       ],
+       "query": [
+        {
+         "key": "brand",
+         "value": "Sony"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Search: rango de precio",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products?minPrice=100&maxPrice=500",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products"
+       ],
+       "query": [
+        {
+         "key": "minPrice",
+         "value": "100"
+        },
+        {
+         "key": "maxPrice",
+         "value": "500"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Search: texto libre (q)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products?q=sony",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products"
+       ],
+       "query": [
+        {
+         "key": "q",
+         "value": "sony"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Search: solo en stock (inStock=true)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products?inStock=true",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products"
+       ],
+       "query": [
+        {
+         "key": "inStock",
+         "value": "true"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Search: destacados (featured=true)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products?featured=true",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products"
+       ],
+       "query": [
+        {
+         "key": "featured",
+         "value": "true"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Search: combinado + orden (sort=price,asc)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products?category=electronica&inStock=true&sort=price,asc&page=0&size=10",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products"
+       ],
+       "query": [
+        {
+         "key": "category",
+         "value": "electronica"
+        },
+        {
+         "key": "inStock",
+         "value": "true"
+        },
+        {
+         "key": "sort",
+         "value": "price,asc"
+        },
+        {
+         "key": "page",
+         "value": "0"
+        },
+        {
+         "key": "size",
+         "value": "10"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Search: por rating minimo (minRating=4)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products?minRating=4",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products"
+       ],
+       "query": [
+        {
+         "key": "minRating",
+         "value": "4"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Search: orden por valoracion (sort=averageRating,desc)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products?sort=averageRating,desc",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products"
+       ],
+       "query": [
+        {
+         "key": "sort",
+         "value": "averageRating,desc"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Facetas: categorias (con conteo)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products/categories",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products",
+        "categories"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Facetas: marcas (con conteo)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products/brands",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products",
+        "brands"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Get product by id",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products/{{productId}}",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products",
+        "{{productId}}"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Get product by slug (pagina de producto)",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('same product as by id', () => pm.response.json().id === pm.collectionVariables.get('productId'));"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products/slug/{{slug}}",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products",
+        "slug",
+        "{{slug}}"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Get related products (misma categoria)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products/{{productId}}/related",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products",
+        "{{productId}}",
+        "related"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Update product [ADMIN]",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);",
+         "pm.test('price updated', () => pm.response.json().price === 329.99);",
+         "pm.test('slug is stable', () => pm.response.json().slug === pm.collectionVariables.get('slug'));"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{adminToken}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       },
+       {
+        "key": "X-paulstna-User-ID",
+        "value": "{{userId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"name\": \"{{productName}}\",\n  \"description\": \"Auriculares inalambricos premium con ANC lider y 30 horas de bateria. (precio actualizado)\",\n  \"price\": 329.99,\n  \"compareAtPrice\": 399.99,\n  \"category\": \"electronica\",\n  \"brand\": \"Sony\",\n  \"featured\": true,\n  \"specs\": {\n    \"Conectividad\": \"Bluetooth 5.2\",\n    \"Bateria\": \"30 horas\"\n  },\n  \"images\": [\n    \"https://picsum.photos/seed/sony-xm5-1/800/800\",\n    \"https://picsum.photos/seed/sony-xm5-2/800/800\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products/{{productId}}",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products",
+        "{{productId}}"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Create product - compareAtPrice invalido -> 400",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('validation rejected (400)', () => pm.response.code === 400);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{adminToken}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"name\": \"Producto invalido\",\n  \"description\": \"compareAtPrice menor que price debe fallar la validacion\",\n  \"price\": 100.00,\n  \"compareAtPrice\": 50.00,\n  \"category\": \"electronica\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "3. Reviews & Ratings (Bloque 3)",
+   "item": [
+    {
+     "name": "Create review (verified badge)",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 201', () => pm.response.code === 201);",
+         "const b = pm.response.json();",
+         "pm.collectionVariables.set('reviewId', b.id);",
+         "pm.test('rating echoed', () => b.rating === 5);",
+         "pm.test('verifiedPurchase is boolean', () => typeof b.verifiedPurchase === 'boolean');",
+         "console.log('reviewId =', b.id, '| verified =', b.verifiedPurchase);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{token}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-User-ID",
+        "value": "{{userId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"rating\": 5,\n  \"title\": \"Sonido excelente\",\n  \"comment\": \"La cancelacion de ruido es de otro nivel, se sienten premium.\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products/{{productId}}/reviews",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products",
+        "{{productId}}",
+        "reviews"
+       ]
+      }
+     }
+    },
+    {
+     "name": "List reviews (publico)",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);",
+         "pm.test('has content page', () => Array.isArray(pm.response.json().content));"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "noauth"
+      },
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products/{{productId}}/reviews?page=0&size=10",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products",
+        "{{productId}}",
+        "reviews"
+       ],
+       "query": [
+        {
+         "key": "page",
+         "value": "0"
+        },
+        {
+         "key": "size",
+         "value": "10"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "List reviews: filtro por estrellas (rating=5)",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);",
+         "pm.test('solo 5 estrellas', () => pm.response.json().content.every(r => r.rating === 5));"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "noauth"
+      },
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products/{{productId}}/reviews?rating=5",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products",
+        "{{productId}}",
+        "reviews"
+       ],
+       "query": [
+        {
+         "key": "rating",
+         "value": "5"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "List reviews: orden (sort=highest)",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "noauth"
+      },
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products/{{productId}}/reviews?sort=highest",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products",
+        "{{productId}}",
+        "reviews"
+       ],
+       "query": [
+        {
+         "key": "sort",
+         "value": "highest"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Rating summary (publico)",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);",
+         "const b = pm.response.json();",
+         "pm.test('tiene average/count', () => typeof b.average === 'number' && typeof b.count === 'number');",
+         "pm.test('distribucion 1..5', () => [1,2,3,4,5].every(s => s in b.distribution));",
+         "console.log('avg =', b.average, '| count =', b.count);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "noauth"
+      },
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products/{{productId}}/reviews/summary",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products",
+        "{{productId}}",
+        "reviews",
+        "summary"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Update my review",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);",
+         "pm.test('rating actualizado', () => pm.response.json().rating === 4);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{token}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "PUT",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-User-ID",
+        "value": "{{userId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"rating\": 4,\n  \"title\": \"Muy buenos\",\n  \"comment\": \"Comodos y con gran bateria, aunque el precio es alto.\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products/{{productId}}/reviews/{{reviewId}}",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products",
+        "{{productId}}",
+        "reviews",
+        "{{reviewId}}"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Delete my review",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 204', () => pm.response.code === 204);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{token}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       },
+       {
+        "key": "X-paulstna-User-ID",
+        "value": "{{userId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products/{{productId}}/reviews/{{reviewId}}",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products",
+        "{{productId}}",
+        "reviews",
+        "{{reviewId}}"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "4. Inventory (stock)",
+   "item": [
+    {
+     "name": "Get stock by product",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/inventory/{{productId}}",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "inventory",
+        "{{productId}}"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Add stock (+50) [ADMIN]",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{adminToken}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 50\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/inventory/{{productId}}/add",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "inventory",
+        "{{productId}}",
+        "add"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Check stock",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 5\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/inventory/check",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "inventory",
+        "check"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Reserve via gateway -> 403 (interno)",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('reserve is internal only (403)', () => pm.response.code === 403);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{adminToken}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"orderId\": \"22222222-2222-2222-2222-222222222222\",\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 1\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/inventory/reserve",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "inventory",
+        "reserve"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "5. Cart (Redis)",
+   "item": [
+    {
+     "name": "Add item",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"productName\": \"{{productName}}\",\n  \"quantity\": 2,\n  \"unitPrice\": 329.99\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/cart/api/v1/carts/{{userId}}/items",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "cart",
+        "api",
+        "v1",
+        "carts",
+        "{{userId}}",
+        "items"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Get cart",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/cart/api/v1/carts/{{userId}}",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "cart",
+        "api",
+        "v1",
+        "carts",
+        "{{userId}}"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Update item quantity",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"quantity\": 1\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/cart/api/v1/carts/{{userId}}/items/{{productId}}",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "cart",
+        "api",
+        "v1",
+        "carts",
+        "{{userId}}",
+        "items",
+        "{{productId}}"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Remove item",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/cart/api/v1/carts/{{userId}}/items/{{productId}}",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "cart",
+        "api",
+        "v1",
+        "carts",
+        "{{userId}}",
+        "items",
+        "{{productId}}"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Clear cart",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/cart/api/v1/carts/{{userId}}",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "cart",
+        "api",
+        "v1",
+        "carts",
+        "{{userId}}"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "6. Order (saga + Kafka)",
+   "item": [
+    {
+     "name": "Place order - HAPPY (CONFIRMED)",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status CONFIRMED', () => pm.response.json().status === 'CONFIRMED');",
+         "pm.collectionVariables.set('orderId', pm.response.json().orderId);",
+         "console.log('orderId =', pm.response.json().orderId);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"currency\": \"USD\",\n  \"paymentMethod\": \"CREDIT_CARD\",\n  \"recipientName\": \"Paul\",\n  \"street\": \"Av. Amazonas 123\",\n  \"city\": \"Quito\",\n  \"state\": \"Pichincha\",\n  \"postalCode\": \"170123\",\n  \"country\": \"EC\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"productName\": \"{{productName}}\", \"quantity\": 1, \"unitPrice\": 329.99 }\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/order/api/v1/orders",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "order",
+        "api",
+        "v1",
+        "orders"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Get order by id (muestra shipmentInfo)",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('shipmentInfo present', () => pm.response.json().shipmentInfo !== undefined);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/order/api/v1/orders/{{orderId}}",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "order",
+        "api",
+        "v1",
+        "orders",
+        "{{orderId}}"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Get orders by user (con shipmentInfo)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/order/api/v1/orders/user/{{userId}}",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "order",
+        "api",
+        "v1",
+        "orders",
+        "user",
+        "{{userId}}"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Cancel order",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/order/api/v1/orders/{{orderId}}/cancel",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "order",
+        "api",
+        "v1",
+        "orders",
+        "{{orderId}}",
+        "cancel"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Fallos de saga (compensacion)",
+     "description": "La saga corre sincrona dentro de POST /orders y SIEMPRE responde 201: el resultado se lee en body.status (FAILED) y body.failureReason. Cada caso deja stock/pago consistentes gracias a la compensacion (release / refund). Requiere {{productId}} con stock (carpeta 2). Estos casos NO tocan {{orderId}} del happy path.\n\nDisparadores deterministas:\n- OUT_OF_STOCK: cantidad > stock disponible (falla en la reserva; no llega a pago).\n- PAYMENT_FAILED: total > 999999 (limite de la pasarela simulada); reserva OK -> pago rechazado -> release de inventario.\n- DELIVERY_FAILED: pais no cubierto (no en US/EC/ES/MX); reserva + pago OK -> envio falla -> refund + release.\n- SAGA_ERROR: excepcion inesperada (ej. un servicio caido). No se puede forzar por body; ver instrucciones en su request.",
+     "item": [
+      {
+       "name": "OUT_OF_STOCK (cantidad > stock)",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "const b = pm.response.json();",
+           "pm.test('status 201 (saga responde la orden)', () => pm.response.code === 201);",
+           "pm.test('order FAILED', () => b.status === 'FAILED');",
+           "pm.test('reason OUT_OF_STOCK', () => b.failureReason === 'OUT_OF_STOCK');"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         },
+         {
+          "key": "X-paulstna-Correlation-ID",
+          "value": "{{correlationId}}"
+         }
+        ],
+        "body": {
+         "mode": "raw",
+         "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"currency\": \"USD\",\n  \"paymentMethod\": \"CREDIT_CARD\",\n  \"recipientName\": \"Paul\",\n  \"street\": \"Av. Amazonas 123\",\n  \"city\": \"Quito\",\n  \"state\": \"Pichincha\",\n  \"postalCode\": \"170123\",\n  \"country\": \"EC\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"productName\": \"{{productName}}\", \"quantity\": 100000, \"unitPrice\": 329.99 }\n  ]\n}",
+         "options": {
+          "raw": {
+           "language": "json"
+          }
+         }
+        },
+        "url": {
+         "raw": "{{baseUrl}}/order/api/v1/orders",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "order",
+          "api",
+          "v1",
+          "orders"
+         ]
+        }
+       }
+      },
+      {
+       "name": "PAYMENT_FAILED (total > limite pasarela)",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "const b = pm.response.json();",
+           "pm.test('status 201', () => pm.response.code === 201);",
+           "pm.test('order FAILED', () => b.status === 'FAILED');",
+           "pm.test('reason PAYMENT_FAILED', () => b.failureReason === 'PAYMENT_FAILED');"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         },
+         {
+          "key": "X-paulstna-Correlation-ID",
+          "value": "{{correlationId}}"
+         }
+        ],
+        "body": {
+         "mode": "raw",
+         "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"currency\": \"USD\",\n  \"paymentMethod\": \"CREDIT_CARD\",\n  \"recipientName\": \"Paul\",\n  \"street\": \"Av. Amazonas 123\",\n  \"city\": \"Quito\",\n  \"state\": \"Pichincha\",\n  \"postalCode\": \"170123\",\n  \"country\": \"EC\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"productName\": \"{{productName}}\", \"quantity\": 1, \"unitPrice\": 1000000.00 }\n  ]\n}",
+         "options": {
+          "raw": {
+           "language": "json"
+          }
+         }
+        },
+        "url": {
+         "raw": "{{baseUrl}}/order/api/v1/orders",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "order",
+          "api",
+          "v1",
+          "orders"
+         ]
+        }
+       }
+      },
+      {
+       "name": "DELIVERY_FAILED (pais no cubierto)",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "const b = pm.response.json();",
+           "pm.test('status 201', () => pm.response.code === 201);",
+           "pm.test('order FAILED', () => b.status === 'FAILED');",
+           "pm.test('reason DELIVERY_FAILED', () => b.failureReason === 'DELIVERY_FAILED');"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         },
+         {
+          "key": "X-paulstna-Correlation-ID",
+          "value": "{{correlationId}}"
+         }
+        ],
+        "body": {
+         "mode": "raw",
+         "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"currency\": \"USD\",\n  \"paymentMethod\": \"CREDIT_CARD\",\n  \"recipientName\": \"Paul\",\n  \"street\": \"Rua Augusta 100\",\n  \"city\": \"Sao Paulo\",\n  \"state\": \"SP\",\n  \"postalCode\": \"01000-000\",\n  \"country\": \"BR\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"productName\": \"{{productName}}\", \"quantity\": 1, \"unitPrice\": 329.99 }\n  ]\n}",
+         "options": {
+          "raw": {
+           "language": "json"
+          }
+         }
+        },
+        "url": {
+         "raw": "{{baseUrl}}/order/api/v1/orders",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "order",
+          "api",
+          "v1",
+          "orders"
+         ]
+        }
+       }
+      },
+      {
+       "name": "SAGA_ERROR (manual: servicio caido)",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "// Solo pasara si un downstream esta caido (ver descripcion). Con todo arriba da CONFIRMED.",
+           "const b = pm.response.json();",
+           "pm.test('status 201', () => pm.response.code === 201);",
+           "if (b.status === 'FAILED') {",
+           "  pm.test('reason SAGA_ERROR', () => b.failureReason === 'SAGA_ERROR');",
+           "} else {",
+           "  console.log('Todos los servicios arriba -> orden', b.status, '. Para forzar SAGA_ERROR detén payment o delivery y reenvía.');",
+           "}"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         },
+         {
+          "key": "X-paulstna-Correlation-ID",
+          "value": "{{correlationId}}"
+         }
+        ],
+        "description": "SAGA_ERROR = excepcion inesperada en el flujo (rama catch). No se dispara por el body. Para provocarlo: deten el servicio de payment (o delivery/inventory) y reenvia esta orden -> el Feign lanza excepcion -> la saga compensa (refund si ya autorizo + release) y marca la orden FAILED(SAGA_ERROR). Con todos los servicios arriba esta orden se CONFIRMA normalmente.",
+        "body": {
+         "mode": "raw",
+         "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"currency\": \"USD\",\n  \"paymentMethod\": \"CREDIT_CARD\",\n  \"recipientName\": \"Paul\",\n  \"street\": \"Av. Amazonas 123\",\n  \"city\": \"Quito\",\n  \"state\": \"Pichincha\",\n  \"postalCode\": \"170123\",\n  \"country\": \"EC\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"productName\": \"{{productName}}\", \"quantity\": 1, \"unitPrice\": 329.99 }\n  ]\n}",
+         "options": {
+          "raw": {
+           "language": "json"
+          }
+         }
+        },
+        "url": {
+         "raw": "{{baseUrl}}/order/api/v1/orders",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "order",
+          "api",
+          "v1",
+          "orders"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "7. Fulfillment (shipment tracking)",
+   "item": [
+    {
+     "name": "Advance shipment -> PREPARING [ADMIN]",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status PREPARING', () => pm.response.json().status === 'PREPARING');"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{adminToken}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"status\": \"PREPARING\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/delivery/api/v1/deliveries/{{orderId}}/status",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "delivery",
+        "api",
+        "v1",
+        "deliveries",
+        "{{orderId}}",
+        "status"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Advance shipment -> SHIPPED [ADMIN]",
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{adminToken}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"status\": \"SHIPPED\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/delivery/api/v1/deliveries/{{orderId}}/status",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "delivery",
+        "api",
+        "v1",
+        "deliveries",
+        "{{orderId}}",
+        "status"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Advance shipment -> IN_TRANSIT [ADMIN]",
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{adminToken}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"status\": \"IN_TRANSIT\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/delivery/api/v1/deliveries/{{orderId}}/status",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "delivery",
+        "api",
+        "v1",
+        "deliveries",
+        "{{orderId}}",
+        "status"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Advance shipment -> DELIVERED [ADMIN]",
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{adminToken}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"status\": \"DELIVERED\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/delivery/api/v1/deliveries/{{orderId}}/status",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "delivery",
+        "api",
+        "v1",
+        "deliveries",
+        "{{orderId}}",
+        "status"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Invalid jump CREATED->DELIVERED -> expect 409",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('invalid transition rejected (409)', () => pm.response.code === 409);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{adminToken}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"status\": \"DELIVERED\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/delivery/api/v1/deliveries/{{orderId}}/status",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "delivery",
+        "api",
+        "v1",
+        "deliveries",
+        "{{orderId}}",
+        "status"
+       ]
+      }
+     }
+    },
+    {
+     "name": "USER tries to advance shipment -> expect 403",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('USER forbidden from shipment admin (403)', () => pm.response.code === 403);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"status\": \"PREPARING\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/delivery/api/v1/deliveries/{{orderId}}/status",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "delivery",
+        "api",
+        "v1",
+        "deliveries",
+        "{{orderId}}",
+        "status"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "8. Notification",
+   "item": [
+    {
+     "name": "Get notifications by user",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/notification/api/v1/notifications/user/{{userId}}",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "notification",
+        "api",
+        "v1",
+        "notifications",
+        "user",
+        "{{userId}}"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "9. User (profile + addresses)",
+   "description": "El gateway NO inyecta el user id: el cliente envia X-paulstna-User-ID. Aqui usamos {{userId}}.",
+   "item": [
+    {
+     "name": "Create my profile",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 201 (o 409 si ya existe)', () => [201,409].includes(pm.response.code));"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       },
+       {
+        "key": "X-paulstna-User-ID",
+        "value": "{{userId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"email\": \"paul@example.com\",\n  \"username\": \"paul\",\n  \"firstName\": \"Paul\",\n  \"lastName\": \"Santana\",\n  \"phoneNumber\": \"+593987654321\",\n  \"birthdate\": \"1998-05-14\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/user/api/v1/profiles",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "user",
+        "api",
+        "v1",
+        "profiles"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Get my profile",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       },
+       {
+        "key": "X-paulstna-User-ID",
+        "value": "{{userId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/user/api/v1/profiles/me",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "user",
+        "api",
+        "v1",
+        "profiles",
+        "me"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Update my profile",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       },
+       {
+        "key": "X-paulstna-User-ID",
+        "value": "{{userId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"email\": \"paul@example.com\",\n  \"username\": \"paul\",\n  \"firstName\": \"Paul\",\n  \"lastName\": \"Santana Dev\",\n  \"phoneNumber\": \"+593987654321\",\n  \"birthdate\": \"1998-05-14\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/user/api/v1/profiles/me",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "user",
+        "api",
+        "v1",
+        "profiles",
+        "me"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Create address",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 201', () => pm.response.code === 201);",
+         "pm.collectionVariables.set('addressId', pm.response.json().id);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       },
+       {
+        "key": "X-paulstna-User-ID",
+        "value": "{{userId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"alias\": \"Casa\",\n  \"street\": \"Av. Amazonas 123\",\n  \"city\": \"Quito\",\n  \"state\": \"Pichincha\",\n  \"postalCode\": \"170123\",\n  \"countryCode\": \"EC\",\n  \"instructions\": \"Timbre 2B\",\n  \"isDefault\": true\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/user/api/v1/profiles/me/addresses",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "user",
+        "api",
+        "v1",
+        "profiles",
+        "me",
+        "addresses"
+       ]
+      }
+     }
+    },
+    {
+     "name": "List my addresses",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       },
+       {
+        "key": "X-paulstna-User-ID",
+        "value": "{{userId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/user/api/v1/profiles/me/addresses",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "user",
+        "api",
+        "v1",
+        "profiles",
+        "me",
+        "addresses"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Get address by id",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       },
+       {
+        "key": "X-paulstna-User-ID",
+        "value": "{{userId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/user/api/v1/profiles/me/addresses/{{addressId}}",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "user",
+        "api",
+        "v1",
+        "profiles",
+        "me",
+        "addresses",
+        "{{addressId}}"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Update address",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       },
+       {
+        "key": "X-paulstna-User-ID",
+        "value": "{{userId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"alias\": \"Casa\",\n  \"street\": \"Av. Amazonas 456\",\n  \"city\": \"Quito\",\n  \"state\": \"Pichincha\",\n  \"postalCode\": \"170124\",\n  \"countryCode\": \"EC\",\n  \"instructions\": \"Timbre 3C\",\n  \"isDefault\": true\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/user/api/v1/profiles/me/addresses/{{addressId}}",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "user",
+        "api",
+        "v1",
+        "profiles",
+        "me",
+        "addresses",
+        "{{addressId}}"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Set address as default",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       },
+       {
+        "key": "X-paulstna-User-ID",
+        "value": "{{userId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/user/api/v1/profiles/me/addresses/{{addressId}}/default",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "user",
+        "api",
+        "v1",
+        "profiles",
+        "me",
+        "addresses",
+        "{{addressId}}",
+        "default"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Delete address",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       },
+       {
+        "key": "X-paulstna-User-ID",
+        "value": "{{userId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/user/api/v1/profiles/me/addresses/{{addressId}}",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "user",
+        "api",
+        "v1",
+        "profiles",
+        "me",
+        "addresses",
+        "{{addressId}}"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "10. RBAC / negativos",
+   "item": [
+    {
+     "name": "USER crea producto -> 403",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('USER forbidden from creating catalog (403)', () => pm.response.code === 403);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{token}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"name\": \"Intento no autorizado\",\n  \"description\": \"un USER no deberia poder crear productos\",\n  \"price\": 10.00,\n  \"category\": \"electronica\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Anonimo navega catalogo -> 200 (publico)",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('catalog is public (200)', () => pm.response.code === 200);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "noauth"
+      },
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Anonimo ve stock -> 401 (protegido)",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('stock levels require auth (401)', () => pm.response.code === 401);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "noauth"
+      },
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/inventory/{{productId}}",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "inventory",
+        "{{productId}}"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Anonimo ve carrito -> 401 (protegido)",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('unauthenticated rejected (401)', () => pm.response.code === 401);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "noauth"
+      },
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/cart/api/v1/carts/{{userId}}",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "cart",
+        "api",
+        "v1",
+        "carts",
+        "{{userId}}"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Anonimo escribe review -> 401 (protegido)",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('escribir review requiere auth (401)', () => pm.response.code === 401);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "noauth"
+      },
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"rating\": 5,\n  \"comment\": \"deberia fallar\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products/{{productId}}/reviews",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products",
+        "{{productId}}",
+        "reviews"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Editar review de otro usuario -> 403",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('no owner -> 403', () => pm.response.code === 403);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{token}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "PUT",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-User-ID",
+        "value": "99999999-9999-9999-9999-999999999999"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"rating\": 1,\n  \"comment\": \"intento editar review ajena\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products/{{productId}}/reviews/{{reviewId}}",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products",
+        "{{productId}}",
+        "reviews",
+        "{{reviewId}}"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Review duplicada mismo usuario -> 409",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('duplicada -> 409', () => pm.response.code === 409);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{token}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       },
+       {
+        "key": "X-paulstna-User-ID",
+        "value": "{{userId}}"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"rating\": 3,\n  \"comment\": \"segundo review del mismo usuario\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products/{{productId}}/reviews",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products",
+        "{{productId}}",
+        "reviews"
+       ]
+      }
+     }
+    }
+   ]
+  }
+ ]
 }

@@ -20,4 +20,6 @@ public interface IOrderService {
 
     OrderResponseDTO updateOrderStatus(UUID orderId, OrderStatus newStatus,
                                        OrderFailureReason failureReason);
+
+    boolean hasConfirmedPurchase(UUID userId, UUID productId);
 }

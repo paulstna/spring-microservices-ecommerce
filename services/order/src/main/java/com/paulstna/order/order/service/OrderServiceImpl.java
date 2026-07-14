@@ -101,6 +101,11 @@ public class OrderServiceImpl implements IOrderService {
         return OrderMapper.toOrderResponse(orderRepository.save(order));
     }
 
+    @Override
+    public boolean hasConfirmedPurchase(UUID userId, UUID productId) {
+        return orderRepository.existsConfirmedPurchase(userId, productId);
+    }
+
     private boolean isValidTransition(OrderStatus from, OrderStatus to) {
         return switch (from) {
             case CREATED -> to == OrderStatus.INVENTORY_RESERVED

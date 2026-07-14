@@ -28,7 +28,8 @@ public class ProductServiceImpl implements IProductService {
 
     private static final int MAX_PAGE_SIZE = 100;
     private static final int MAX_SLUG_LENGTH = 150;
-    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of("name", "price", "createdAt");
+    private static final Set<String> ALLOWED_SORT_FIELDS =
+            Set.of("name", "price", "createdAt", "averageRating");
     private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "createdAt");
 
     private final ProductRepository productRepository;
@@ -83,6 +84,10 @@ public class ProductServiceImpl implements IProductService {
         Product product = ProductMapper.toEntity(productRequestDTO, new Product());
         product.setSlug(resolveSlug(productRequestDTO.getSlug(), productRequestDTO.getName()));
         product.setSku(hasText(productRequestDTO.getSku()) ? productRequestDTO.getSku() : generateSku());
+        // A brand-new product has no reviews yet (Lombok @Builder.Default is not applied
+        // by the no-args constructor, so initialize the denormalized rating explicitly).
+        product.setAverageRating(0.0);
+        product.setReviewCount(0);
         return ProductMapper.toProductResponse(productRepository.save(product));
     }
 

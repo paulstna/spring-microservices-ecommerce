@@ -16,4 +16,5 @@ public class ProductFilterDTO {
     private final BigDecimal maxPrice;
     private final Boolean inStock;
     private final Boolean featured;
+    private final Double minRating;
 }

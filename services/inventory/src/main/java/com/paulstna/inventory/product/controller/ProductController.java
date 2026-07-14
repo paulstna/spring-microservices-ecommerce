@@ -33,6 +33,7 @@ public class ProductController {
             @RequestParam(required = false) BigDecimal maxPrice,
             @RequestParam(required = false) Boolean inStock,
             @RequestParam(required = false) Boolean featured,
+            @RequestParam(required = false) Double minRating,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) String sort) {
@@ -44,6 +45,7 @@ public class ProductController {
                 .maxPrice(maxPrice)
                 .inStock(inStock)
                 .featured(featured)
+                .minRating(minRating)
                 .build();
         return ResponseEntity.ok(productService.searchProducts(filter, page, size, sort));
     }

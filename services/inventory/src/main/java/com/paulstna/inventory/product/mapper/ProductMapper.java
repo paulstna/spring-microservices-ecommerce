@@ -27,6 +27,8 @@ public class ProductMapper {
                 .images(images)
                 .imageUrl(images.isEmpty() ? null : images.getFirst())
                 .active(product.getActive())
+                .averageRating(product.getAverageRating())
+                .reviewCount(product.getReviewCount())
                 .createdAt(product.getCreatedAt())
                 .updatedAt(product.getUpdatedAt())
                 .build();

@@ -2,6 +2,7 @@ package com.paulstna.order.order.controller;
 
 import com.paulstna.order.order.dto.OrderResponseDTO;
 import com.paulstna.order.order.dto.PlaceOrderRequestDTO;
+import com.paulstna.order.order.dto.PurchaseVerificationDTO;
 import com.paulstna.order.order.dto.UpdateOrderStatusRequestDTO;
 import com.paulstna.order.order.service.IOrderService;
 import com.paulstna.order.saga.OrderSagaOrchestrator;
@@ -36,6 +37,17 @@ public class OrderController {
             @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
             @PathVariable UUID orderId) {
         return ResponseEntity.ok(orderService.getOrderById(orderId, correlationId));
+    }
+
+    // Internal (service-to-service): the review service asks whether a user has a
+    // confirmed purchase of a product to decide the verified-purchase badge.
+    @GetMapping("/purchases/exists")
+    public ResponseEntity<PurchaseVerificationDTO> verifyPurchase(
+            @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
+            @RequestParam UUID userId,
+            @RequestParam UUID productId) {
+        return ResponseEntity.ok(
+                new PurchaseVerificationDTO(orderService.hasConfirmedPurchase(userId, productId)));
     }
 
     @GetMapping("/user/{userId}")

@@ -142,6 +142,8 @@ class ProductRepositoryTest {
         product.setSku(sku);
         product.setFeatured(featured);
         product.setActive(active);
+        product.setAverageRating(0.0);
+        product.setReviewCount(0);
         product.setSpecs(specs);
         product.setImages(new ArrayList<>(images));
         return entityManager.persist(product);
