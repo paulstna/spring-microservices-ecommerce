@@ -1,8 +1,10 @@
 package com.paulstna.order.order.service;
 
 import com.paulstna.order.common.exception.ResourceNotFoundException;
+import com.paulstna.order.order.dto.OrderAccountSummaryDTO;
 import com.paulstna.order.order.dto.OrderItemRequestDTO;
 import com.paulstna.order.order.dto.OrderResponseDTO;
+import com.paulstna.order.order.dto.PageResponseDTO;
 import com.paulstna.order.order.dto.PlaceOrderRequestDTO;
 import com.paulstna.order.order.dto.ShipmentInfoDTO;
 import com.paulstna.order.order.model.Order;
@@ -10,6 +12,7 @@ import com.paulstna.order.order.model.OrderFailureReason;
 import com.paulstna.order.order.model.OrderItem;
 import com.paulstna.order.order.model.OrderStatus;
 import com.paulstna.order.order.repository.OrderRepository;
+import com.paulstna.order.order.repository.OrderStatusAggregate;
 import com.paulstna.order.saga.client.DeliveryClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,13 +22,19 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -151,30 +160,80 @@ class OrderServiceImplTest {
     }
 
     @Test
-    void getOrdersByUserId_returnsOrdersWithShipmentInfo() {
+    void getOrderHistory_returnsPagedOrdersWithShipmentInfo() {
         ShipmentInfoDTO shipment = new ShipmentInfoDTO("SHIPPED", "TRK-2", "2026-07-18T00:00:00Z");
-        when(orderRepository.findByUserId(userId))
-                .thenReturn(List.of(buildOrder(OrderStatus.CREATED), buildOrder(OrderStatus.CONFIRMED)));
+        when(orderRepository.findUserHistory(eq(userId), isNull(), isNull(), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(
+                        buildOrder(OrderStatus.CREATED), buildOrder(OrderStatus.CONFIRMED))));
         when(deliveryClient.getShipmentInfoOrderId(CORRELATION_ID, orderId)).thenReturn(shipment);
 
-        List<OrderResponseDTO> result = orderService.getOrdersByUserId(userId, CORRELATION_ID);
+        PageResponseDTO<OrderResponseDTO> result =
+                orderService.getOrderHistory(userId, null, null, null, 0, 10, null, CORRELATION_ID);
 
-        assertThat(result).hasSize(2);
-        assertThat(result).allSatisfy(order ->
+        assertThat(result.content()).hasSize(2);
+        assertThat(result.totalElements()).isEqualTo(2);
+        assertThat(result.content()).allSatisfy(order ->
                 assertThat(order.getShipmentInfo()).isEqualTo(shipment));
     }
 
     @Test
-    void getOrdersByUserId_returnsNullShipmentInfo_whenDeliveryFails() {
-        when(orderRepository.findByUserId(userId))
-                .thenReturn(List.of(buildOrder(OrderStatus.CREATED)));
+    void getOrderHistory_passesStatusAndDateFiltersToRepository() {
+        Instant from = Instant.parse("2026-01-01T00:00:00Z");
+        Instant to = Instant.parse("2026-07-15T00:00:00Z");
+        when(orderRepository.findUserHistory(eq(userId), eq(OrderStatus.CONFIRMED), eq(from), eq(to),
+                any(Pageable.class))).thenReturn(new PageImpl<>(List.of(buildOrder(OrderStatus.CONFIRMED))));
+        when(deliveryClient.getShipmentInfoOrderId(CORRELATION_ID, orderId)).thenReturn(null);
+
+        PageResponseDTO<OrderResponseDTO> result = orderService.getOrderHistory(
+                userId, OrderStatus.CONFIRMED, from, to, 0, 10, "totalAmount,asc", CORRELATION_ID);
+
+        assertThat(result.content()).hasSize(1);
+        verify(orderRepository).findUserHistory(eq(userId), eq(OrderStatus.CONFIRMED), eq(from), eq(to),
+                any(Pageable.class));
+    }
+
+    @Test
+    void getOrderHistory_returnsNullShipmentInfo_whenDeliveryFails() {
+        when(orderRepository.findUserHistory(eq(userId), isNull(), isNull(), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(buildOrder(OrderStatus.CREATED))));
         when(deliveryClient.getShipmentInfoOrderId(CORRELATION_ID, orderId))
                 .thenThrow(new RuntimeException("delivery unavailable"));
 
-        List<OrderResponseDTO> result = orderService.getOrdersByUserId(userId, CORRELATION_ID);
+        PageResponseDTO<OrderResponseDTO> result =
+                orderService.getOrderHistory(userId, null, null, null, 0, 10, null, CORRELATION_ID);
 
-        assertThat(result).hasSize(1);
-        assertThat(result.getFirst().getShipmentInfo()).isNull();
+        assertThat(result.content()).hasSize(1);
+        assertThat(result.content().getFirst().getShipmentInfo()).isNull();
+    }
+
+    @Test
+    void getAccountSummary_aggregatesTotalsAndFillsMissingStatuses() {
+        // Build the projection mocks first: nesting when() inside the argument of
+        // another when().thenReturn() trips Mockito's UnfinishedStubbing.
+        OrderStatusAggregate confirmed = aggregate(OrderStatus.CONFIRMED, 2L, new BigDecimal("100.00"));
+        OrderStatusAggregate cancelled = aggregate(OrderStatus.CANCELLED, 1L, new BigDecimal("30.00"));
+        when(orderRepository.summarizeByUser(userId)).thenReturn(List.of(confirmed, cancelled));
+        Instant last = Instant.parse("2026-07-14T00:00:00Z");
+        when(orderRepository.findLastOrderAt(userId)).thenReturn(last);
+
+        OrderAccountSummaryDTO summary = orderService.getAccountSummary(userId);
+
+        assertThat(summary.totalOrders()).isEqualTo(3);
+        assertThat(summary.totalSpent()).isEqualByComparingTo("100.00"); // solo CONFIRMED cuenta como gastado
+        assertThat(summary.lastOrderAt()).isEqualTo(last);
+        assertThat(summary.ordersByStatus())
+                .containsEntry(OrderStatus.CONFIRMED, 2L)
+                .containsEntry(OrderStatus.CANCELLED, 1L)
+                .containsEntry(OrderStatus.CREATED, 0L)
+                .containsEntry(OrderStatus.FAILED, 0L);
+    }
+
+    private OrderStatusAggregate aggregate(OrderStatus status, long count, BigDecimal total) {
+        OrderStatusAggregate row = mock(OrderStatusAggregate.class);
+        when(row.getStatus()).thenReturn(status);
+        when(row.getCount()).thenReturn(count);
+        lenient().when(row.getTotal()).thenReturn(total); // only read for CONFIRMED rows
+        return row;
     }
 
     @Test

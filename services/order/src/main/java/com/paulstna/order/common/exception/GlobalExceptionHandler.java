@@ -8,6 +8,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -43,6 +44,14 @@ public class GlobalExceptionHandler {
             validationErrors.put(fieldName, error.getDefaultMessage());
         });
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(validationErrors);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponseDTO> handleTypeMismatch(
+            MethodArgumentTypeMismatchException exception, WebRequest webRequest) {
+        String message = "Invalid value '%s' for parameter '%s'"
+                .formatted(exception.getValue(), exception.getName());
+        return buildError(message, HttpStatus.BAD_REQUEST, webRequest);
     }
 
     @ExceptionHandler(Exception.class)

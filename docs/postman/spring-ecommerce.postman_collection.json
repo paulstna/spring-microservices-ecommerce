@@ -1806,7 +1806,22 @@
      }
     },
     {
-     "name": "Get orders by user (con shipmentInfo)",
+     "name": "Historial de pedidos (paginado)",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);",
+         "const b = pm.response.json();",
+         "pm.test('pagina con content[]', () => Array.isArray(b.content));",
+         "pm.test('metadatos de pagina', () => typeof b.totalElements === 'number' && 'hasNext' in b);",
+         "console.log('total pedidos =', b.totalElements);"
+        ]
+       }
+      }
+     ],
      "request": {
       "method": "GET",
       "header": [
@@ -1816,7 +1831,7 @@
        }
       ],
       "url": {
-       "raw": "{{baseUrl}}/order/api/v1/orders/user/{{userId}}",
+       "raw": "{{baseUrl}}/order/api/v1/orders/user/{{userId}}?page=0&size=10&sort=createdAt,desc",
        "host": [
         "{{baseUrl}}"
        ],
@@ -1827,6 +1842,196 @@
         "orders",
         "user",
         "{{userId}}"
+       ],
+       "query": [
+        {
+         "key": "page",
+         "value": "0"
+        },
+        {
+         "key": "size",
+         "value": "10"
+        },
+        {
+         "key": "sort",
+         "value": "createdAt,desc"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Historial: filtro por estado (status=CONFIRMED)",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);",
+         "pm.test('solo CONFIRMED', () => pm.response.json().content.every(o => o.status === 'CONFIRMED'));"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/order/api/v1/orders/user/{{userId}}?status=CONFIRMED",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "order",
+        "api",
+        "v1",
+        "orders",
+        "user",
+        "{{userId}}"
+       ],
+       "query": [
+        {
+         "key": "status",
+         "value": "CONFIRMED"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Historial: rango de fechas (from/to)",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/order/api/v1/orders/user/{{userId}}?from=2026-01-01&to=2026-12-31",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "order",
+        "api",
+        "v1",
+        "orders",
+        "user",
+        "{{userId}}"
+       ],
+       "query": [
+        {
+         "key": "from",
+         "value": "2026-01-01"
+        },
+        {
+         "key": "to",
+         "value": "2026-12-31"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Historial: orden por monto (sort=totalAmount,desc)",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/order/api/v1/orders/user/{{userId}}?sort=totalAmount,desc",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "order",
+        "api",
+        "v1",
+        "orders",
+        "user",
+        "{{userId}}"
+       ],
+       "query": [
+        {
+         "key": "sort",
+         "value": "totalAmount,desc"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Resumen de cuenta (summary)",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);",
+         "const b = pm.response.json();",
+         "pm.test('tiene totales', () => typeof b.totalOrders === 'number' && 'totalSpent' in b);",
+         "pm.test('histograma por estado', () => b.ordersByStatus && 'CONFIRMED' in b.ordersByStatus);",
+         "console.log('pedidos =', b.totalOrders, '| gastado =', b.totalSpent, '| ultimo =', b.lastOrderAt);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/order/api/v1/orders/user/{{userId}}/summary",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "order",
+        "api",
+        "v1",
+        "orders",
+        "user",
+        "{{userId}}",
+        "summary"
        ]
       }
      }
@@ -3138,6 +3343,59 @@
         "products",
         "{{productId}}",
         "reviews"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Historial con status invalido -> 400",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status param invalido -> 400', () => pm.response.code === 400);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{token}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/order/api/v1/orders/user/{{userId}}?status=NOPE",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "order",
+        "api",
+        "v1",
+        "orders",
+        "user",
+        "{{userId}}"
+       ],
+       "query": [
+        {
+         "key": "status",
+         "value": "NOPE"
+        }
        ]
       }
      }

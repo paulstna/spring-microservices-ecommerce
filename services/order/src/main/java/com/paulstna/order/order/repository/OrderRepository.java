@@ -1,15 +1,42 @@
 package com.paulstna.order.order.repository;
 
 import com.paulstna.order.order.model.Order;
+import com.paulstna.order.order.model.OrderStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
 public interface OrderRepository extends JpaRepository<Order, UUID> {
-    List<Order> findByUserId(UUID userId);
+
+    // Order history with optional status and date-range filters (each filter is
+    // skipped when its parameter is null). The date window is [from, to).
+    @Query("""
+            SELECT o FROM Order o
+            WHERE o.userId = :userId
+              AND (:status IS NULL OR o.status = :status)
+              AND (:from IS NULL OR o.createdAt >= :from)
+              AND (:to IS NULL OR o.createdAt < :to)
+            """)
+    Page<Order> findUserHistory(@Param("userId") UUID userId,
+                                @Param("status") OrderStatus status,
+                                @Param("from") Instant from,
+                                @Param("to") Instant to,
+                                Pageable pageable);
+
+    @Query("""
+            SELECT o.status AS status, COUNT(o) AS count, SUM(o.totalAmount) AS total
+            FROM Order o WHERE o.userId = :userId GROUP BY o.status
+            """)
+    List<OrderStatusAggregate> summarizeByUser(@Param("userId") UUID userId);
+
+    @Query("SELECT MAX(o.createdAt) FROM Order o WHERE o.userId = :userId")
+    Instant findLastOrderAt(@Param("userId") UUID userId);
 
     // A purchase counts as verified once its order is confirmed (payment charged
     // and shipment created) and it contains the given product.

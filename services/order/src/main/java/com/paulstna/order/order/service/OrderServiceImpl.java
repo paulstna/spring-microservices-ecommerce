@@ -2,7 +2,9 @@ package com.paulstna.order.order.service;
 
 import com.paulstna.order.common.exception.ResourceNotFoundException;
 import com.paulstna.order.order.constants.MessageConstants;
+import com.paulstna.order.order.dto.OrderAccountSummaryDTO;
 import com.paulstna.order.order.dto.OrderResponseDTO;
+import com.paulstna.order.order.dto.PageResponseDTO;
 import com.paulstna.order.order.dto.PlaceOrderRequestDTO;
 import com.paulstna.order.order.dto.ShipmentInfoDTO;
 import com.paulstna.order.order.mapper.OrderMapper;
@@ -10,21 +12,34 @@ import com.paulstna.order.order.model.Order;
 import com.paulstna.order.order.model.OrderFailureReason;
 import com.paulstna.order.order.model.OrderStatus;
 import com.paulstna.order.order.repository.OrderRepository;
+import com.paulstna.order.order.repository.OrderStatusAggregate;
 import com.paulstna.order.saga.client.DeliveryClient;
-import com.paulstna.order.saga.client.dto.DeliveryOperationResult;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class OrderServiceImpl implements IOrderService {
+
+    private static final int MAX_PAGE_SIZE = 50;
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of("createdAt", "totalAmount");
+    private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "createdAt");
 
     private final OrderRepository orderRepository;
     private final DeliveryClient deliveryClient;
@@ -47,14 +62,57 @@ public class OrderServiceImpl implements IOrderService {
     }
 
     @Override
-    public List<OrderResponseDTO> getOrdersByUserId(UUID userId, String correlationId) {
-        return orderRepository.findByUserId(userId).stream()
-                .map(order -> {
-                    OrderResponseDTO response = OrderMapper.toOrderResponse(order);
-                    response.setShipmentInfo(fetchShipmentInfo(order.getId(), correlationId));
-                    return response;
-                })
-                .toList();
+    public PageResponseDTO<OrderResponseDTO> getOrderHistory(UUID userId, OrderStatus status,
+                                                             Instant from, Instant to,
+                                                             int page, int size, String sort,
+                                                             String correlationId) {
+        Pageable pageable = PageRequest.of(Math.max(page, 0), clampSize(size), parseSort(sort));
+        Page<Order> orders = orderRepository.findUserHistory(userId, status, from, to, pageable);
+        return PageResponseDTO.from(orders, order -> {
+            OrderResponseDTO response = OrderMapper.toOrderResponse(order);
+            response.setShipmentInfo(fetchShipmentInfo(order.getId(), correlationId));
+            return response;
+        });
+    }
+
+    @Override
+    public OrderAccountSummaryDTO getAccountSummary(UUID userId) {
+        Map<OrderStatus, Long> ordersByStatus = new EnumMap<>(OrderStatus.class);
+        for (OrderStatus status : OrderStatus.values()) {
+            ordersByStatus.put(status, 0L);
+        }
+
+        long totalOrders = 0;
+        BigDecimal totalSpent = BigDecimal.ZERO;
+        for (OrderStatusAggregate row : orderRepository.summarizeByUser(userId)) {
+            ordersByStatus.put(row.getStatus(), row.getCount());
+            totalOrders += row.getCount();
+            // Only a confirmed order represents money actually charged to the user.
+            if (row.getStatus() == OrderStatus.CONFIRMED && row.getTotal() != null) {
+                totalSpent = row.getTotal();
+            }
+        }
+
+        return new OrderAccountSummaryDTO(
+                totalOrders, totalSpent, orderRepository.findLastOrderAt(userId), ordersByStatus);
+    }
+
+    private int clampSize(int size) {
+        return Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+    }
+
+    private Sort parseSort(String sort) {
+        if (sort == null || sort.isBlank()) {
+            return DEFAULT_SORT;
+        }
+        String[] parts = sort.split(",");
+        String field = parts[0].trim();
+        if (!ALLOWED_SORT_FIELDS.contains(field)) {
+            return DEFAULT_SORT;
+        }
+        Sort.Direction direction = parts.length > 1 && "asc".equalsIgnoreCase(parts[1].trim())
+                ? Sort.Direction.ASC : Sort.Direction.DESC;
+        return Sort.by(direction, field);
     }
 
     private ShipmentInfoDTO fetchShipmentInfo(UUID orderId, String correlationId) {
