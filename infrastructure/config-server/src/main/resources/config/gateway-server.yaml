@@ -57,6 +57,25 @@ spring:
           issuer-uri: http://localhost:8090/realms/ecommerce
           jwk-set-uri: http://keycloak:8080/realms/ecommerce/protocol/openid-connect/certs
 
+# Aggregated API docs: one Swagger UI at the gateway (/swagger-ui.html) with a
+# dropdown per service. Each url is the service's /v3/api-docs reached *through*
+# the gateway (StripPrefix=1 turns /inventory/v3/api-docs into /v3/api-docs
+# downstream). Only gateway-routed, edge-facing services are listed; payment and
+# delivery are internal (service-to-service) and keep their own local UI.
+springdoc:
+  swagger-ui:
+    urls:
+      - name: order
+        url: /order/v3/api-docs
+      - name: inventory
+        url: /inventory/v3/api-docs
+      - name: cart
+        url: /cart/v3/api-docs
+      - name: user
+        url: /user/v3/api-docs
+      - name: notification
+        url: /notification/v3/api-docs
+
 server:
   port: 8080
 
