@@ -1,5 +1,6 @@
 package com.paulstna.order.order.repository;
 
+import com.paulstna.order.audit.config.JpaAuditingConfig;
 import com.paulstna.order.order.model.Order;
 import com.paulstna.order.order.model.OrderStatus;
 import org.junit.jupiter.api.BeforeEach;
@@ -7,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -23,10 +25,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Exercises the account/history queries against H2 (Flyway off: the migrations
  * are PostgreSQL-specific; the schema is generated from the entities).
  *
- * <p>JPA auditing is not enabled in this slice, so {@code createdAt} is not
- * auto-stamped and can be set explicitly to test the date-range filter.
+ * <p>JPA auditing is imported on purpose so the slice mirrors production (and is
+ * not at the mercy of whether a full-context test already wired the shared
+ * {@code AuditingEntityListener} in this JVM fork). Auditing stamps
+ * {@code createdAt = now()} on insert, so {@link #persist} overwrites it with the
+ * historical date each test needs via an explicit JPQL update.
  */
 @DataJpaTest(properties = "spring.flyway.enabled=false")
+@Import(JpaAuditingConfig.class)
 class OrderRepositoryTest {
 
     @Autowired
@@ -47,7 +53,6 @@ class OrderRepositoryTest {
         persist(userId, OrderStatus.CONFIRMED, "50.00", jun);
         persist(userId, OrderStatus.CANCELLED, "30.00", jul);
         persist(otherUser, OrderStatus.CONFIRMED, "999.00", jul); // must never leak across users
-        entityManager.flush();
         entityManager.clear();
     }
 
@@ -111,7 +116,12 @@ class OrderRepositoryTest {
         order.setStatus(status);
         order.setTotalAmount(new BigDecimal(amount));
         order.setCurrency("USD");
-        order.setCreatedAt(createdAt.truncatedTo(ChronoUnit.MILLIS));
         entityManager.persist(order);
+        entityManager.flush();
+        entityManager.getEntityManager()
+                .createQuery("update Order o set o.createdAt = :ts where o.id = :id")
+                .setParameter("ts", createdAt.truncatedTo(ChronoUnit.MILLIS))
+                .setParameter("id", order.getId())
+                .executeUpdate();
     }
 }
