@@ -10,7 +10,9 @@ import com.paulstna.inventory.inventory.model.StockReservation;
 import com.paulstna.inventory.inventory.model.StockStatus;
 import com.paulstna.inventory.inventory.repository.InventoryRepository;
 import com.paulstna.inventory.inventory.repository.StockReservationRepository;
+import com.paulstna.inventory.product.dto.PageResponseDTO;
 import com.paulstna.inventory.product.model.Product;
+import com.paulstna.inventory.product.repository.ProductRepository;
 import com.paulstna.inventory.product.service.IProductService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,13 +21,17 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -39,6 +45,9 @@ class InventoryServiceImplTest {
 
     @Mock
     private StockReservationRepository reservationRepository;
+
+    @Mock
+    private ProductRepository productRepository;
 
     @InjectMocks
     private InventoryServiceImpl inventoryService;
@@ -75,6 +84,27 @@ class InventoryServiceImplTest {
         reservation.setQuantity(10);
         reservation.setStatus(status);
         return reservation;
+    }
+
+    @Test
+    void getInventoryOverview_lowStock_resolvesProductNamesInBatch() {
+        Inventory low = new Inventory();
+        low.setId(UUID.randomUUID());
+        low.setProductId(productId);
+        low.setTotalStock(5);
+        low.setReservedStock(0);
+        low.setAvailableStock(3);
+        when(inventoryRepository.findByAvailableStockLessThanEqual(eq(5), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(low)));
+        when(productRepository.findAllById(any())).thenReturn(List.of(product));
+
+        PageResponseDTO<InventoryResponseDTO> result = inventoryService.getInventoryOverview(5, 0, 20);
+
+        assertThat(result.content()).hasSize(1);
+        assertThat(result.content().getFirst().getProductName()).isEqualTo("Camiseta Nike");
+        assertThat(result.content().getFirst().getAvailableStock()).isEqualTo(3);
+        // low-stock branch must query by threshold, never the unfiltered findAll
+        verify(inventoryRepository, never()).findAll(any(Pageable.class));
     }
 
     @Test

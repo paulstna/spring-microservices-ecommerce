@@ -4,6 +4,7 @@ import com.paulstna.inventory.inventory.dto.InventoryRequestDTO;
 import com.paulstna.inventory.inventory.dto.InventoryResponseDTO;
 import com.paulstna.inventory.inventory.dto.StockReservationDTO;
 import com.paulstna.inventory.inventory.service.IinventoryService;
+import com.paulstna.inventory.product.dto.PageResponseDTO;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -18,6 +19,15 @@ import java.util.UUID;
 public class InventoryController {
 
     private final IinventoryService inventoryService;
+
+    @GetMapping
+    public ResponseEntity<PageResponseDTO<InventoryResponseDTO>> getInventoryOverview(
+            @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
+            @RequestParam(required = false) Integer lowStock,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(inventoryService.getInventoryOverview(lowStock, page, size));
+    }
 
     @GetMapping("/{productId}")
     public ResponseEntity<InventoryResponseDTO> getStockByProductId(

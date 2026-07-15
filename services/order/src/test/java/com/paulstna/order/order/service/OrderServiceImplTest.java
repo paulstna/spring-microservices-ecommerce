@@ -207,6 +207,20 @@ class OrderServiceImplTest {
     }
 
     @Test
+    void getAllOrders_appliesFiltersAndDoesNotEnrichPerRow() {
+        when(orderRepository.findOrders(eq(OrderStatus.CONFIRMED), eq(userId), isNull(), isNull(),
+                any(Pageable.class))).thenReturn(new PageImpl<>(List.of(buildOrder(OrderStatus.CONFIRMED))));
+
+        PageResponseDTO<OrderResponseDTO> result =
+                orderService.getAllOrders(OrderStatus.CONFIRMED, userId, null, null, 0, 20, null);
+
+        assertThat(result.content()).hasSize(1);
+        assertThat(result.content().getFirst().getShipmentInfo()).isNull();
+        // The admin list must never fan out to delivery: one Feign call per row would not scale.
+        verifyNoInteractions(deliveryClient);
+    }
+
+    @Test
     void getAccountSummary_aggregatesTotalsAndFillsMissingStatuses() {
         // Build the projection mocks first: nesting when() inside the argument of
         // another when().thenReturn() trips Mockito's UnfinishedStubbing.

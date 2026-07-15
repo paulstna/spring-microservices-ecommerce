@@ -11,10 +11,14 @@ import lombok.experimental.UtilityClass;
 public class InventoryMapper {
 
     public InventoryResponseDTO toInventoryResponse(Inventory inventory, Product product) {
+        return toInventoryResponse(inventory, product.getName());
+    }
+
+    public InventoryResponseDTO toInventoryResponse(Inventory inventory, String productName) {
         return InventoryResponseDTO.builder()
                 .inventoryId(inventory.getId())
-                .productId(product.getId())
-                .productName(product.getName())
+                .productId(inventory.getProductId())
+                .productName(productName)
                 .totalStock(inventory.getTotalStock())
                 .reservedStock(inventory.getReservedStock())
                 .availableStock(inventory.getAvailableStock())

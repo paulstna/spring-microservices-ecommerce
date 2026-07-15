@@ -17,6 +17,9 @@ public interface IReviewService {
 
     void deleteReview(UUID productId, UUID reviewId, UUID userId);
 
+    // Admin moderation: remove any review regardless of who wrote it.
+    void moderateDeleteReview(UUID productId, UUID reviewId);
+
     PageResponseDTO<ReviewResponseDTO> getReviews(UUID productId, Integer rating,
                                                   int page, int size, String sort);
 

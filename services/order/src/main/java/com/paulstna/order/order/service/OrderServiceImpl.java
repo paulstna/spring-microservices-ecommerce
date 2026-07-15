@@ -76,6 +76,17 @@ public class OrderServiceImpl implements IOrderService {
     }
 
     @Override
+    public PageResponseDTO<OrderResponseDTO> getAllOrders(OrderStatus status, UUID userId,
+                                                          Instant from, Instant to,
+                                                          int page, int size, String sort) {
+        Pageable pageable = PageRequest.of(Math.max(page, 0), clampSize(size), parseSort(sort));
+        Page<Order> orders = orderRepository.findOrders(status, userId, from, to, pageable);
+        // No shipment enrichment here: an admin list can span many orders and each
+        // enrichment is a Feign call. The order detail endpoint carries the tracking.
+        return PageResponseDTO.from(orders, OrderMapper::toOrderResponse);
+    }
+
+    @Override
     public OrderAccountSummaryDTO getAccountSummary(UUID userId) {
         Map<OrderStatus, Long> ordersByStatus = new EnumMap<>(OrderStatus.class);
         for (OrderStatus status : OrderStatus.values()) {

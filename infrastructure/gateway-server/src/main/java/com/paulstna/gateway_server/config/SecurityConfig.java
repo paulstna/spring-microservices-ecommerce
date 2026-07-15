@@ -25,6 +25,11 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.POST, "/inventory/api/v1/inventory/release").denyAll()
                         .pathMatchers(HttpMethod.POST, "/inventory/api/v1/inventory/confirm").denyAll()
 
+                        // Admin back-office (must precede the public catalog rule below).
+                        .pathMatchers(HttpMethod.GET, "/inventory/api/v1/products/admin").hasRole("ADMIN")
+                        // Review moderation must precede the shopper review rules below.
+                        .pathMatchers(HttpMethod.DELETE, "/inventory/api/v1/products/*/reviews/*/moderation").hasRole("ADMIN")
+
                         // Public storefront: anyone can browse the catalog (list, detail,
                         // slug page, related, facets) and read reviews without logging in.
                         // Stock levels stay behind auth; catalog writes stay ADMIN (below).
@@ -35,6 +40,8 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.PUT,    "/inventory/api/v1/products/*/reviews/**").authenticated()
                         .pathMatchers(HttpMethod.DELETE, "/inventory/api/v1/products/*/reviews/**").authenticated()
 
+                        // Admin stock overview (exact path: does not shadow GET /inventory/{productId}).
+                        .pathMatchers(HttpMethod.GET,    "/inventory/api/v1/inventory").hasRole("ADMIN")
                         .pathMatchers(HttpMethod.GET,    "/inventory/**").authenticated()
                         .pathMatchers(HttpMethod.POST,   "/inventory/**").hasRole("ADMIN")
                         .pathMatchers(HttpMethod.PUT,    "/inventory/**").hasRole("ADMIN")
@@ -42,6 +49,8 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.PATCH, "/delivery/api/v1/deliveries/*/status").hasRole("ADMIN")
 
                         .pathMatchers("/cart/**").authenticated()
+                        // Admin order management (exact path: keeps POST /orders and /orders/** for users).
+                        .pathMatchers(HttpMethod.GET, "/order/api/v1/orders").hasRole("ADMIN")
                         .pathMatchers("/order/**").authenticated()
                         .pathMatchers("/notification/**").authenticated()
                         .pathMatchers("/user/**").authenticated()

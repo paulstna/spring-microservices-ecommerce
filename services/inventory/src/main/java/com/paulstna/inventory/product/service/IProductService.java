@@ -14,6 +14,10 @@ public interface IProductService {
 
     PageResponseDTO<ProductResponseDTO> searchProducts(ProductFilterDTO filter, int page, int size, String sort);
 
+    PageResponseDTO<ProductResponseDTO> listProductsForAdmin(ProductFilterDTO filter, int page, int size, String sort);
+
+    ProductResponseDTO activateProduct(UUID productId);
+
     ProductResponseDTO getProductById(UUID productId);
 
     ProductResponseDTO getProductBySlug(String slug);

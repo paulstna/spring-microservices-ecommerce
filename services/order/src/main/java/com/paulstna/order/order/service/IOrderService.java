@@ -23,6 +23,10 @@ public interface IOrderService {
 
     OrderAccountSummaryDTO getAccountSummary(UUID userId);
 
+    PageResponseDTO<OrderResponseDTO> getAllOrders(OrderStatus status, UUID userId,
+                                                   Instant from, Instant to,
+                                                   int page, int size, String sort);
+
     OrderResponseDTO cancelOrder(UUID orderId);
 
     OrderResponseDTO updateOrderStatus(UUID orderId, OrderStatus newStatus,

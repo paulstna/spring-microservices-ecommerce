@@ -50,6 +50,25 @@ public class ProductController {
         return ResponseEntity.ok(productService.searchProducts(filter, page, size, sort));
     }
 
+    @GetMapping("/admin")
+    public ResponseEntity<PageResponseDTO<ProductResponseDTO>> listProductsForAdmin(
+            @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String brand,
+            @RequestParam(required = false) Boolean active,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String sort) {
+        ProductFilterDTO filter = ProductFilterDTO.builder()
+                .q(q)
+                .category(category)
+                .brand(brand)
+                .active(active)
+                .build();
+        return ResponseEntity.ok(productService.listProductsForAdmin(filter, page, size, sort));
+    }
+
     @GetMapping("/categories")
     public ResponseEntity<List<FacetDTO>> getCategories(
             @RequestHeader("X-paulstna-Correlation-ID") String correlationId) {
@@ -99,6 +118,14 @@ public class ProductController {
             @PathVariable UUID productId,
             @RequestBody @Valid ProductRequestDTO productRequest) {
         return ResponseEntity.ok(productService.updateProduct(productId, productRequest));
+    }
+
+    @PutMapping("/{productId}/activate")
+    public ResponseEntity<ProductResponseDTO> activateProduct(
+            @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
+            @RequestHeader("X-paulstna-User-ID") UUID userId,
+            @PathVariable UUID productId) {
+        return ResponseEntity.ok(productService.activateProduct(productId));
     }
 
     @DeleteMapping("/{productId}")

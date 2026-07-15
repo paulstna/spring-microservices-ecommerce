@@ -38,6 +38,21 @@ public class OrderController {
                 .body(orchestrator.placeOrder(request, correlationId));
     }
 
+    // Admin back-office: browse every order, filterable by status, user and date range.
+    @GetMapping
+    public ResponseEntity<PageResponseDTO<OrderResponseDTO>> getAllOrders(
+            @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
+            @RequestParam(required = false) OrderStatus status,
+            @RequestParam(required = false) UUID userId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String sort) {
+        return ResponseEntity.ok(orderService.getAllOrders(
+                status, userId, toStartOfDay(from), toStartOfNextDay(to), page, size, sort));
+    }
+
     @GetMapping("/{orderId}")
     public ResponseEntity<OrderResponseDTO> getOrderById(
             @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
@@ -68,11 +83,8 @@ public class OrderController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(required = false) String sort) {
-        Instant fromInstant = from != null ? from.atStartOfDay(ZoneOffset.UTC).toInstant() : null;
-        // Exclusive upper bound: include every order placed during the whole 'to' day.
-        Instant toInstant = to != null ? to.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant() : null;
         return ResponseEntity.ok(orderService.getOrderHistory(
-                userId, status, fromInstant, toInstant, page, size, sort, correlationId));
+                userId, status, toStartOfDay(from), toStartOfNextDay(to), page, size, sort, correlationId));
     }
 
     @GetMapping("/user/{userId}/summary")
@@ -87,6 +99,15 @@ public class OrderController {
             @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
             @PathVariable UUID orderId) {
         return ResponseEntity.ok(orderService.cancelOrder(orderId));
+    }
+
+    private static Instant toStartOfDay(LocalDate date) {
+        return date != null ? date.atStartOfDay(ZoneOffset.UTC).toInstant() : null;
+    }
+
+    // Exclusive upper bound: includes every order placed during the whole 'date' day.
+    private static Instant toStartOfNextDay(LocalDate date) {
+        return date != null ? date.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant() : null;
     }
 
     // Used for testing purposes only.

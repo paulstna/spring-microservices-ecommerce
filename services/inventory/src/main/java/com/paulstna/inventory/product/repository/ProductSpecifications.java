@@ -16,9 +16,21 @@ import java.util.List;
 public class ProductSpecifications {
 
     public Specification<Product> fromFilter(ProductFilterDTO filter) {
+        return build(filter, true);
+    }
+
+    public Specification<Product> fromAdminFilter(ProductFilterDTO filter) {
+        return build(filter, false);
+    }
+
+    private Specification<Product> build(ProductFilterDTO filter, boolean publicOnly) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
-            predicates.add(cb.isTrue(root.get("active")));
+            if (publicOnly) {
+                predicates.add(cb.isTrue(root.get("active")));
+            } else if (filter.getActive() != null) {
+                predicates.add(cb.equal(root.get("active"), filter.getActive()));
+            }
 
             if (hasText(filter.getCategory())) {
                 predicates.add(cb.equal(cb.lower(root.get("category")), filter.getCategory().toLowerCase()));

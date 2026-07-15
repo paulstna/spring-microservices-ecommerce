@@ -29,6 +29,21 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
                                 @Param("to") Instant to,
                                 Pageable pageable);
 
+    // Admin order management: every user's orders, with the same optional filters
+    // as the per-user history plus an optional userId filter. The window is [from, to).
+    @Query("""
+            SELECT o FROM Order o
+            WHERE (:status IS NULL OR o.status = :status)
+              AND (:userId IS NULL OR o.userId = :userId)
+              AND (:from IS NULL OR o.createdAt >= :from)
+              AND (:to IS NULL OR o.createdAt < :to)
+            """)
+    Page<Order> findOrders(@Param("status") OrderStatus status,
+                           @Param("userId") UUID userId,
+                           @Param("from") Instant from,
+                           @Param("to") Instant to,
+                           Pageable pageable);
+
     @Query("""
             SELECT o.status AS status, COUNT(o) AS count, SUM(o.totalAmount) AS total
             FROM Order o WHERE o.userId = :userId GROUP BY o.status

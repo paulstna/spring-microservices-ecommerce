@@ -11,28 +11,55 @@ import com.paulstna.inventory.inventory.model.StockReservation;
 import com.paulstna.inventory.inventory.model.StockStatus;
 import com.paulstna.inventory.inventory.repository.InventoryRepository;
 import com.paulstna.inventory.inventory.repository.StockReservationRepository;
+import com.paulstna.inventory.product.dto.PageResponseDTO;
 import com.paulstna.inventory.product.model.Product;
+import com.paulstna.inventory.product.repository.ProductRepository;
 import com.paulstna.inventory.product.service.IProductService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class InventoryServiceImpl implements IinventoryService {
 
+    private static final int MAX_PAGE_SIZE = 100;
+
     private final InventoryRepository inventoryRepository;
     private final IProductService productService;
     private final StockReservationRepository reservationRepository;
+    private final ProductRepository productRepository;
 
     @Override
     public InventoryResponseDTO getStockByProductId(UUID productId) {
         Product product = productService.getProductByIdOrThrow(productId);
         Inventory inventory = getInventoryByProductIdOrThrow(productId);
         return InventoryMapper.toInventoryResponse(inventory, product);
+    }
+
+    @Override
+    public PageResponseDTO<InventoryResponseDTO> getInventoryOverview(Integer lowStock, int page, int size) {
+        int clamped = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        Pageable pageable = PageRequest.of(Math.max(page, 0), clamped, Sort.by("availableStock").ascending());
+        Page<Inventory> inventories = lowStock != null
+                ? inventoryRepository.findByAvailableStockLessThanEqual(lowStock, pageable)
+                : inventoryRepository.findAll(pageable);
+
+        // Resolve product names for the page in a single query (avoids N+1).
+        Map<UUID, String> names = productRepository.findAllById(
+                        inventories.map(Inventory::getProductId).getContent()).stream()
+                .collect(Collectors.toMap(Product::getId, Product::getName));
+        return PageResponseDTO.from(inventories,
+                inv -> InventoryMapper.toInventoryResponse(inv, names.get(inv.getProductId())));
     }
 
     @Override
@@ -71,7 +98,6 @@ public class InventoryServiceImpl implements IinventoryService {
         Product product = productService.getProductByIdOrThrow(stockReservation.getProductId());
         Inventory inventory = getInventoryByProductIdOrThrow(stockReservation.getProductId());
 
-        // Idempotencia por (orderId, productId): si ese ítem de la orden ya está reservado, devolver su estado.
         Optional<StockReservation> existing = reservationRepository.findByOrderIdAndProductId(
                 stockReservation.getOrderId(), stockReservation.getProductId());
         if (existing.isPresent()) {

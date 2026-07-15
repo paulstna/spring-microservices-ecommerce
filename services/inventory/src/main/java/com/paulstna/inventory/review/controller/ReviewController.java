@@ -70,4 +70,14 @@ public class ReviewController {
         reviewService.deleteReview(productId, reviewId, userId);
         return ResponseEntity.noContent().build();
     }
+
+    // Admin moderation: delete any review (no ownership check). Gated to ADMIN at the gateway.
+    @DeleteMapping("/{reviewId}/moderation")
+    public ResponseEntity<Void> moderateReview(
+            @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
+            @PathVariable UUID productId,
+            @PathVariable UUID reviewId) {
+        reviewService.moderateDeleteReview(productId, reviewId);
+        return ResponseEntity.noContent().build();
+    }
 }

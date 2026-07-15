@@ -84,6 +84,15 @@ public class ReviewServiceImpl implements IReviewService {
         recomputeProductRating(productId);
     }
 
+    @Transactional
+    @Override
+    public void moderateDeleteReview(UUID productId, UUID reviewId) {
+        Review review = reviewRepository.findByIdAndProductId(reviewId, productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Review not found"));
+        reviewRepository.delete(review);
+        recomputeProductRating(productId);
+    }
+
     @Override
     public PageResponseDTO<ReviewResponseDTO> getReviews(UUID productId, Integer rating,
                                                          int page, int size, String sort) {

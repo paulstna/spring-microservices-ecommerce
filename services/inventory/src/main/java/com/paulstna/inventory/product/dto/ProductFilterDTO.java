@@ -17,4 +17,5 @@ public class ProductFilterDTO {
     private final Boolean inStock;
     private final Boolean featured;
     private final Double minRating;
+    private final Boolean active; // admin-only: filter by activation state
 }

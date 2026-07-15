@@ -167,6 +167,21 @@ class ReviewServiceImplTest {
     }
 
     @Test
+    void moderateDeleteReview_deletesAnyReviewWithoutOwnerCheck() {
+        UUID reviewId = UUID.randomUUID();
+        // A review written by someone other than USER_ID: moderation deletes it anyway.
+        Review foreign = Review.builder().id(reviewId)
+                .productId(PRODUCT_ID).userId(UUID.randomUUID()).rating(1).build();
+        when(reviewRepository.findByIdAndProductId(reviewId, PRODUCT_ID)).thenReturn(Optional.of(foreign));
+        stubRecompute(null, 0);
+
+        reviewService.moderateDeleteReview(PRODUCT_ID, reviewId);
+
+        verify(reviewRepository).delete(foreign);
+        verify(productRepository).save(any(Product.class));
+    }
+
+    @Test
     void getSummary_fillsMissingStarsWithZero() {
         RatingCount fiveStars = mock(RatingCount.class);
         when(fiveStars.getRating()).thenReturn(5);

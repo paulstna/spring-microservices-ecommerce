@@ -43,6 +43,22 @@ public class ProductServiceImpl implements IProductService {
     }
 
     @Override
+    public PageResponseDTO<ProductResponseDTO> listProductsForAdmin(ProductFilterDTO filter,
+                                                                    int page, int size, String sort) {
+        Pageable pageable = PageRequest.of(Math.max(page, 0), clampSize(size), parseSort(sort));
+        Page<Product> products = productRepository.findAll(ProductSpecifications.fromAdminFilter(filter), pageable);
+        return PageResponseDTO.from(products, ProductMapper::toProductResponse);
+    }
+
+    @Override
+    public ProductResponseDTO activateProduct(UUID productId) {
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+        product.setActive(true);
+        return ProductMapper.toProductResponse(productRepository.save(product));
+    }
+
+    @Override
     public ProductResponseDTO getProductById(UUID productId) {
         Product product = getProductByIdOrThrow(productId);
         return ProductMapper.toProductResponse(product);

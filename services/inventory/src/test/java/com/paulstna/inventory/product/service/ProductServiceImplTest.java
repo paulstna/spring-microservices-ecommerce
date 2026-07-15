@@ -370,6 +370,41 @@ class ProductServiceImplTest {
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
+    // ─── admin back-office ─────────────────────────────────────────────────────
+
+    @Test
+    void activateProduct_restoresSoftDeletedProduct() {
+        product.setActive(false);
+        // findById (not the active-only lookup) so an inactive product can be found.
+        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ProductResponseDTO result = productService.activateProduct(productId);
+
+        assertThat(product.getActive()).isTrue();
+        assertThat(result.getId()).isEqualTo(productId);
+    }
+
+    @Test
+    void activateProduct_throwsResourceNotFoundException_whenNotFound() {
+        when(productRepository.findById(productId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> productService.activateProduct(productId))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void listProductsForAdmin_returnsPagedResponseIncludingInactive() {
+        when(productRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(product)));
+
+        PageResponseDTO<ProductResponseDTO> result = productService.listProductsForAdmin(
+                ProductFilterDTO.builder().active(false).build(), 0, 20, null);
+
+        assertThat(result.content()).hasSize(1);
+        assertThat(result.content().getFirst().getId()).isEqualTo(productId);
+    }
+
     // ─── getProductByIdOrThrow ─────────────────────────────────────────────────
 
     @Test

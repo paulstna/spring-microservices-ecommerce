@@ -2989,7 +2989,443 @@
    ]
   },
   {
-   "name": "10. RBAC / negativos",
+   "name": "10. Admin / Back-office (Bloque 5)",
+   "item": [
+    {
+     "name": "Pedidos: listar TODOS [ADMIN]",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);",
+         "pm.test('pagina con content[]', () => Array.isArray(pm.response.json().content));"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{adminToken}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/order/api/v1/orders?page=0&size=20",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "order",
+        "api",
+        "v1",
+        "orders"
+       ],
+       "query": [
+        {
+         "key": "page",
+         "value": "0"
+        },
+        {
+         "key": "size",
+         "value": "20"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Pedidos: filtrar por estado+usuario [ADMIN]",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);",
+         "pm.test('solo CONFIRMED', () => pm.response.json().content.every(o => o.status === 'CONFIRMED'));"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{adminToken}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/order/api/v1/orders?status=CONFIRMED&userId={{userId}}",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "order",
+        "api",
+        "v1",
+        "orders"
+       ],
+       "query": [
+        {
+         "key": "status",
+         "value": "CONFIRMED"
+        },
+        {
+         "key": "userId",
+         "value": "{{userId}}"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Catalogo: listar incl. inactivos [ADMIN]",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);",
+         "pm.test('pagina con content[]', () => Array.isArray(pm.response.json().content));"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{adminToken}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products/admin?page=0&size=20",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products",
+        "admin"
+       ],
+       "query": [
+        {
+         "key": "page",
+         "value": "0"
+        },
+        {
+         "key": "size",
+         "value": "20"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Catalogo: solo inactivos (active=false) [ADMIN]",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);",
+         "pm.test('todos inactivos', () => pm.response.json().content.every(p => p.active === false));"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{adminToken}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products/admin?active=false",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products",
+        "admin"
+       ],
+       "query": [
+        {
+         "key": "active",
+         "value": "false"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Catalogo: reactivar producto [ADMIN]",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);",
+         "pm.test('queda activo', () => pm.response.json().active === true);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{adminToken}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "PUT",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       },
+       {
+        "key": "X-paulstna-User-ID",
+        "value": "{{userId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products/{{productId}}/activate",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products",
+        "{{productId}}",
+        "activate"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Inventario: overview de stock [ADMIN]",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);",
+         "pm.test('pagina con content[]', () => Array.isArray(pm.response.json().content));"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{adminToken}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/inventory?page=0&size=20",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "inventory"
+       ],
+       "query": [
+        {
+         "key": "page",
+         "value": "0"
+        },
+        {
+         "key": "size",
+         "value": "20"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Inventario: reporte de bajo stock (lowStock=10) [ADMIN]",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);",
+         "pm.test('todos <= 10', () => pm.response.json().content.every(i => i.availableStock <= 10));"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{adminToken}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/inventory?lowStock=10",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "inventory"
+       ],
+       "query": [
+        {
+         "key": "lowStock",
+         "value": "10"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Reseñas: moderar (borrar cualquiera) [ADMIN]",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 204', () => pm.response.code === 204);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{adminToken}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products/{{productId}}/reviews/{{reviewId}}/moderation",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products",
+        "{{productId}}",
+        "reviews",
+        "{{reviewId}}",
+        "moderation"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "11. RBAC / negativos",
    "item": [
     {
      "name": "USER crea producto -> 403",
@@ -3396,6 +3832,142 @@
          "key": "status",
          "value": "NOPE"
         }
+       ]
+      }
+     }
+    },
+    {
+     "name": "USER lista todos los pedidos -> 403",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('admin-only -> 403', () => pm.response.code === 403);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{token}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/order/api/v1/orders",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "order",
+        "api",
+        "v1",
+        "orders"
+       ]
+      }
+     }
+    },
+    {
+     "name": "USER ve overview de inventario -> 403",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('admin-only -> 403', () => pm.response.code === 403);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{token}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/inventory",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "inventory"
+       ]
+      }
+     }
+    },
+    {
+     "name": "USER lista catalogo admin -> 403",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('admin-only -> 403', () => pm.response.code === 403);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{token}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/inventory/api/v1/products/admin",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "inventory",
+        "api",
+        "v1",
+        "products",
+        "admin"
        ]
       }
      }
