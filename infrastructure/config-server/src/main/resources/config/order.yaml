@@ -5,6 +5,52 @@ info:
     version: "1.0.0"
     developer: "paulstna"
 
+spring:
+  cloud:
+    openfeign:
+      client:
+        config:
+          # Bound every saga call: a hung downstream must not block a checkout thread.
+          default:
+            connect-timeout: 2000
+            read-timeout: 5000
+
+# Resilience of the checkout saga (see SagaClient):
+#  - circuit breakers on the forward steps fail fast when a dependency is down and
+#    let the fallback return a deterministic failure the saga compensates for
+#  - retry+backoff makes the compensation steps (release/refund/confirm) durable
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        slow-call-rate-threshold: 100
+        slow-call-duration-threshold: 5s
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        register-health-indicator: true
+    instances:
+      inventory:
+        base-config: default
+      payment:
+        base-config: default
+      delivery:
+        base-config: default
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 200ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+    instances:
+      compensation:
+        base-config: default
+
 eureka:
   instance:
     preferIpAddress: true

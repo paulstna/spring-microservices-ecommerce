@@ -6,9 +6,7 @@ import com.paulstna.order.order.dto.PlaceOrderRequestDTO;
 import com.paulstna.order.order.model.OrderFailureReason;
 import com.paulstna.order.order.model.OrderStatus;
 import com.paulstna.order.order.service.IOrderService;
-import com.paulstna.order.saga.client.DeliveryClient;
-import com.paulstna.order.saga.client.InventoryClient;
-import com.paulstna.order.saga.client.PaymentClient;
+import com.paulstna.order.saga.client.SagaClient;
 import com.paulstna.order.saga.client.dto.*;
 import com.paulstna.order.saga.event.OrderEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,13 +31,7 @@ class OrderSagaOrchestratorTest {
     private IOrderService orderService;
 
     @Mock
-    private InventoryClient inventoryClient;
-
-    @Mock
-    private PaymentClient paymentClient;
-
-    @Mock
-    private DeliveryClient deliveryClient;
+    private SagaClient sagaClient;
 
     @Mock
     private OrderEventPublisher eventPublisher;
@@ -77,11 +69,11 @@ class OrderSagaOrchestratorTest {
     @Test
     void placeOrder_confirmsOrder_onHappyPath() {
         when(orderService.placeOrder(any())).thenReturn(buildOrder(OrderStatus.CREATED));
-        when(inventoryClient.reserve(anyString(), any(StockReservationRequest.class)))
+        when(sagaClient.reserve(anyString(), any(StockReservationRequest.class)))
                 .thenReturn(new StockReservationResult(StockStatus.RESERVED, "ok"));
-        when(paymentClient.authorize(anyString(), any(PaymentAuthorizeRequest.class)))
+        when(sagaClient.authorize(anyString(), any(PaymentAuthorizeRequest.class)))
                 .thenReturn(new PaymentOperationResult(PaymentStatus.AUTHORIZED, "TXN-1", "ok"));
-        when(deliveryClient.createShipment(anyString(), any(DeliveryCreateRequest.class)))
+        when(sagaClient.createShipment(anyString(), any(DeliveryCreateRequest.class)))
                 .thenReturn(new DeliveryOperationResult(DeliveryStatus.CREATED, "TRK-1", "ok"));
 
         OrderResponseDTO result = orchestrator.placeOrder(request, "corr-1");
@@ -90,66 +82,66 @@ class OrderSagaOrchestratorTest {
         verify(orderService).updateOrderStatus(orderId, OrderStatus.INVENTORY_RESERVED, null);
         verify(orderService).updateOrderStatus(orderId, OrderStatus.PAYMENT_CHARGED, null);
         verify(orderService).updateOrderStatus(orderId, OrderStatus.CONFIRMED, null);
-        verify(paymentClient).capture(eq("corr-1"), any(PaymentOperationRequest.class));
-        verify(inventoryClient).confirm(eq("corr-1"), any(StockReservationRequest.class));
+        verify(sagaClient).capture(eq("corr-1"), any(PaymentOperationRequest.class));
+        verify(sagaClient).confirm(eq("corr-1"), any(StockReservationRequest.class));
         verify(eventPublisher).publishOrderConfirmed(any());
-        verify(inventoryClient, never()).release(anyString(), any());
-        verify(paymentClient, never()).refund(anyString(), any());
+        verify(sagaClient, never()).release(anyString(), any());
+        verify(sagaClient, never()).refund(anyString(), any());
     }
 
     @Test
     void placeOrder_failsOutOfStock_whenReserveInsufficient() {
         when(orderService.placeOrder(any())).thenReturn(buildOrder(OrderStatus.CREATED));
-        when(inventoryClient.reserve(anyString(), any(StockReservationRequest.class)))
+        when(sagaClient.reserve(anyString(), any(StockReservationRequest.class)))
                 .thenReturn(new StockReservationResult(StockStatus.INSUFFICIENT, "no stock"));
 
         OrderResponseDTO result = orchestrator.placeOrder(request, "corr-1");
 
         assertThat(result.getStatus()).isEqualTo(OrderStatus.FAILED);
         verify(orderService).updateOrderStatus(orderId, OrderStatus.FAILED, OrderFailureReason.OUT_OF_STOCK);
-        verify(paymentClient, never()).authorize(anyString(), any());
-        verify(deliveryClient, never()).createShipment(anyString(), any());
-        verify(inventoryClient, never()).release(anyString(), any());
+        verify(sagaClient, never()).authorize(anyString(), any());
+        verify(sagaClient, never()).createShipment(anyString(), any());
+        verify(sagaClient, never()).release(anyString(), any());
         verify(eventPublisher).publishOrderFailed(any());
     }
 
     @Test
     void placeOrder_failsPayment_andReleasesInventory_whenDeclined() {
         when(orderService.placeOrder(any())).thenReturn(buildOrder(OrderStatus.CREATED));
-        when(inventoryClient.reserve(anyString(), any(StockReservationRequest.class)))
+        when(sagaClient.reserve(anyString(), any(StockReservationRequest.class)))
                 .thenReturn(new StockReservationResult(StockStatus.RESERVED, "ok"));
-        when(paymentClient.authorize(anyString(), any(PaymentAuthorizeRequest.class)))
+        when(sagaClient.authorize(anyString(), any(PaymentAuthorizeRequest.class)))
                 .thenReturn(new PaymentOperationResult(PaymentStatus.FAILED, null, "declined"));
 
         OrderResponseDTO result = orchestrator.placeOrder(request, "corr-1");
 
         assertThat(result.getStatus()).isEqualTo(OrderStatus.FAILED);
         verify(orderService).updateOrderStatus(orderId, OrderStatus.FAILED, OrderFailureReason.PAYMENT_FAILED);
-        verify(inventoryClient).release(eq("corr-1"), any(StockReservationRequest.class));
-        verify(paymentClient, never()).capture(anyString(), any());
-        verify(paymentClient, never()).refund(anyString(), any());
-        verify(deliveryClient, never()).createShipment(anyString(), any());
+        verify(sagaClient).release(eq("corr-1"), any(StockReservationRequest.class));
+        verify(sagaClient, never()).capture(anyString(), any());
+        verify(sagaClient, never()).refund(anyString(), any());
+        verify(sagaClient, never()).createShipment(anyString(), any());
         verify(eventPublisher).publishOrderFailed(any());
     }
 
     @Test
     void placeOrder_failsDelivery_andCompensatesPaymentAndInventory() {
         when(orderService.placeOrder(any())).thenReturn(buildOrder(OrderStatus.CREATED));
-        when(inventoryClient.reserve(anyString(), any(StockReservationRequest.class)))
+        when(sagaClient.reserve(anyString(), any(StockReservationRequest.class)))
                 .thenReturn(new StockReservationResult(StockStatus.RESERVED, "ok"));
-        when(paymentClient.authorize(anyString(), any(PaymentAuthorizeRequest.class)))
+        when(sagaClient.authorize(anyString(), any(PaymentAuthorizeRequest.class)))
                 .thenReturn(new PaymentOperationResult(PaymentStatus.AUTHORIZED, "TXN-1", "ok"));
-        when(deliveryClient.createShipment(anyString(), any(DeliveryCreateRequest.class)))
+        when(sagaClient.createShipment(anyString(), any(DeliveryCreateRequest.class)))
                 .thenReturn(new DeliveryOperationResult(DeliveryStatus.FAILED, null, "not serviceable"));
 
         OrderResponseDTO result = orchestrator.placeOrder(request, "corr-1");
 
         assertThat(result.getStatus()).isEqualTo(OrderStatus.FAILED);
         verify(orderService).updateOrderStatus(orderId, OrderStatus.FAILED, OrderFailureReason.DELIVERY_FAILED);
-        verify(paymentClient).capture(eq("corr-1"), any(PaymentOperationRequest.class));
-        verify(paymentClient).refund(eq("corr-1"), any(PaymentOperationRequest.class));
-        verify(inventoryClient).release(eq("corr-1"), any(StockReservationRequest.class));
-        verify(inventoryClient, never()).confirm(anyString(), any());
+        verify(sagaClient).capture(eq("corr-1"), any(PaymentOperationRequest.class));
+        verify(sagaClient).refund(eq("corr-1"), any(PaymentOperationRequest.class));
+        verify(sagaClient).release(eq("corr-1"), any(StockReservationRequest.class));
+        verify(sagaClient, never()).confirm(anyString(), any());
         verify(eventPublisher).publishOrderFailed(any());
     }
 

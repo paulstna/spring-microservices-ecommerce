@@ -6,9 +6,7 @@ import com.paulstna.order.order.dto.PlaceOrderRequestDTO;
 import com.paulstna.order.order.model.OrderFailureReason;
 import com.paulstna.order.order.model.OrderStatus;
 import com.paulstna.order.order.service.IOrderService;
-import com.paulstna.order.saga.client.DeliveryClient;
-import com.paulstna.order.saga.client.InventoryClient;
-import com.paulstna.order.saga.client.PaymentClient;
+import com.paulstna.order.saga.client.SagaClient;
 import com.paulstna.order.saga.client.dto.*;
 import com.paulstna.order.saga.event.OrderConfirmedEvent;
 import com.paulstna.order.saga.event.OrderEventPublisher;
@@ -28,9 +26,7 @@ import java.util.UUID;
 public class OrderSagaOrchestrator {
 
     private final IOrderService orderService;
-    private final InventoryClient inventoryClient;
-    private final PaymentClient paymentClient;
-    private final DeliveryClient deliveryClient;
+    private final SagaClient sagaClient;
     private final OrderEventPublisher eventPublisher;
 
     public OrderResponseDTO placeOrder(PlaceOrderRequestDTO request, String correlationId) {
@@ -46,7 +42,7 @@ public class OrderSagaOrchestrator {
 
         try {
             for (OrderItemResponseDTO item : order.getItems()) {
-                StockReservationResult result = inventoryClient.reserve(correlationId,
+                StockReservationResult result = sagaClient.reserve(correlationId,
                         new StockReservationRequest(item.getProductId(), item.getQuantity(), orderId));
                 if (result.status() != StockStatus.RESERVED) {
                     log.warn("Order {}: insufficient stock for product {}", orderId, item.getProductId());
@@ -57,7 +53,7 @@ public class OrderSagaOrchestrator {
             }
             orderService.updateOrderStatus(orderId, OrderStatus.INVENTORY_RESERVED, null);
 
-            PaymentOperationResult auth = paymentClient.authorize(correlationId,
+            PaymentOperationResult auth = sagaClient.authorize(correlationId,
                     new PaymentAuthorizeRequest(orderId, order.getUserId(), order.getTotalAmount(),
                             order.getCurrency(), order.getPaymentMethod()));
             if (auth.status() != PaymentStatus.AUTHORIZED) {
@@ -66,10 +62,10 @@ public class OrderSagaOrchestrator {
                 return fail(order, OrderFailureReason.PAYMENT_FAILED, correlationId);
             }
             paymentAuthorized = true;
-            paymentClient.capture(correlationId, new PaymentOperationRequest(orderId));
+            sagaClient.capture(correlationId, new PaymentOperationRequest(orderId));
             orderService.updateOrderStatus(orderId, OrderStatus.PAYMENT_CHARGED, null);
 
-            DeliveryOperationResult shipment = deliveryClient.createShipment(correlationId, toDeliveryRequest(order));
+            DeliveryOperationResult shipment = sagaClient.createShipment(correlationId, toDeliveryRequest(order));
             if (shipment.status() != DeliveryStatus.CREATED) {
                 log.warn("Order {}: shipment creation failed", orderId);
                 safeRefund(orderId, correlationId);
@@ -97,7 +93,7 @@ public class OrderSagaOrchestrator {
     private void releaseInventory(List<UUID> productIds, UUID orderId, String correlationId) {
         for (UUID productId : productIds) {
             try {
-                inventoryClient.release(correlationId, new StockReservationRequest(productId, null, orderId));
+                sagaClient.release(correlationId, new StockReservationRequest(productId, null, orderId));
             } catch (Exception ex) {
                 log.error("Compensation failed: release product {} order {}: {}",
                         productId, orderId, ex.getMessage());
@@ -108,7 +104,7 @@ public class OrderSagaOrchestrator {
     private void confirmInventory(List<UUID> productIds, UUID orderId, String correlationId) {
         for (UUID productId : productIds) {
             try {
-                inventoryClient.confirm(correlationId, new StockReservationRequest(productId, null, orderId));
+                sagaClient.confirm(correlationId, new StockReservationRequest(productId, null, orderId));
             } catch (Exception ex) {
                 log.error("Inventory confirm failed for product {} order {}: {} (needs reconciliation)",
                         productId, orderId, ex.getMessage());
@@ -118,7 +114,7 @@ public class OrderSagaOrchestrator {
 
     private void safeRefund(UUID orderId, String correlationId) {
         try {
-            paymentClient.refund(correlationId, new PaymentOperationRequest(orderId));
+            sagaClient.refund(correlationId, new PaymentOperationRequest(orderId));
         } catch (Exception ex) {
             log.error("Compensation failed: refund order {}: {}", orderId, ex.getMessage());
         }
