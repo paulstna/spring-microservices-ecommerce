@@ -16,10 +16,13 @@ public class NotificationController {
 
     private final INotificationService notificationService;
 
-    @GetMapping("/user/{userId}")
-    public ResponseEntity<List<NotificationResponseDTO>> getByUser(
+    // "My notifications": the owner is the authenticated caller, taken from the header the
+    // gateway derives from the JWT. This used to be /user/{userId}, which let any
+    // authenticated user read someone else's notifications by editing the URL.
+    @GetMapping("/me")
+    public ResponseEntity<List<NotificationResponseDTO>> getMine(
             @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
-            @PathVariable UUID userId) {
+            @RequestHeader("X-paulstna-User-ID") UUID userId) {
         return ResponseEntity.ok(notificationService.getByUserId(userId));
     }
 }

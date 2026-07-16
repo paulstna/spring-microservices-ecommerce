@@ -18,10 +18,12 @@ import java.util.UUID;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+/**
+ * Note there is no userId: the order is placed for the authenticated caller, whose id the
+ * gateway derives from the JWT. It used to be a field here, which meant a shopper could place
+ * an order in someone else's name simply by editing the payload.
+ */
 public class PlaceOrderRequestDTO {
-
-    @NotNull(message = "userId must not be null")
-    private UUID userId;
 
     @NotBlank(message = "currency must not be blank")
     private String currency;

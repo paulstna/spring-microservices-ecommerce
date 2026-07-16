@@ -46,16 +46,16 @@ public class OrderServiceImpl implements IOrderService {
 
     @Transactional
     @Override
-    public OrderResponseDTO placeOrder(PlaceOrderRequestDTO request) {
-        Order order = OrderMapper.toEntity(request);
+    public OrderResponseDTO placeOrder(PlaceOrderRequestDTO request, UUID userId) {
+        Order order = OrderMapper.toEntity(request, userId);
         order.setStatus(OrderStatus.CREATED);
         return OrderMapper.toOrderResponse(orderRepository.save(order));
     }
 
     @Transactional
     @Override
-    public OrderResponseDTO getOrderById(UUID orderId, String correlationId) {
-        Order order = getOrderByIdOrThrow(orderId);
+    public OrderResponseDTO getOrderById(UUID orderId, UUID userId, String correlationId) {
+        Order order = getOwnedOrderOrThrow(orderId, userId);
         OrderResponseDTO response = OrderMapper.toOrderResponse(order);
         response.setShipmentInfo(fetchShipmentInfo(orderId, correlationId));
         return response;
@@ -140,8 +140,8 @@ public class OrderServiceImpl implements IOrderService {
 
     @Transactional
     @Override
-    public OrderResponseDTO cancelOrder(UUID orderId) {
-        Order order = getOrderByIdOrThrow(orderId);
+    public OrderResponseDTO cancelOrder(UUID orderId, UUID userId) {
+        Order order = getOwnedOrderOrThrow(orderId, userId);
         if (order.getStatus() == OrderStatus.CANCELLED) {
             return OrderMapper.toOrderResponse(order);
         }
@@ -191,5 +191,23 @@ public class OrderServiceImpl implements IOrderService {
     private Order getOrderByIdOrThrow(UUID orderId) {
         return orderRepository.findById(orderId).orElseThrow(
                 () -> new ResourceNotFoundException(MessageConstants.ORDER_NOT_FOUND + orderId));
+    }
+
+    /**
+     * Loads an order that must belong to {@code userId}.
+     *
+     * <p>An order carries its own id, so unlike the cart or the history there is no user id to
+     * remove from the route: ownership has to be checked explicitly, or any authenticated
+     * caller could read and cancel other people's orders by guessing an id.
+     *
+     * <p>Someone else's order is reported as not found rather than forbidden on purpose:
+     * telling an attacker "this exists, but it is not yours" confirms which order ids are real.
+     */
+    private Order getOwnedOrderOrThrow(UUID orderId, UUID userId) {
+        Order order = getOrderByIdOrThrow(orderId);
+        if (!order.getUserId().equals(userId)) {
+            throw new ResourceNotFoundException(MessageConstants.ORDER_NOT_FOUND + orderId);
+        }
+        return order;
     }
 }

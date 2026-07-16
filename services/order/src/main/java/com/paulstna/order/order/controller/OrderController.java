@@ -32,10 +32,11 @@ public class OrderController {
     @PostMapping
     public ResponseEntity<OrderResponseDTO> placeOrder(
             @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
+            @RequestHeader("X-paulstna-User-ID") UUID userId,
             @RequestBody @Valid PlaceOrderRequestDTO request) {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(orchestrator.placeOrder(request, correlationId));
+                .body(orchestrator.placeOrder(request, correlationId, userId));
     }
 
     // Admin back-office: browse every order, filterable by status, user and date range.
@@ -56,12 +57,11 @@ public class OrderController {
     @GetMapping("/{orderId}")
     public ResponseEntity<OrderResponseDTO> getOrderById(
             @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
+            @RequestHeader("X-paulstna-User-ID") UUID userId,
             @PathVariable UUID orderId) {
-        return ResponseEntity.ok(orderService.getOrderById(orderId, correlationId));
+        return ResponseEntity.ok(orderService.getOrderById(orderId, userId, correlationId));
     }
 
-    // Internal (service-to-service): the review service asks whether a user has a
-    // confirmed purchase of a product to decide the verified-purchase badge.
     @GetMapping("/purchases/exists")
     public ResponseEntity<PurchaseVerificationDTO> verifyPurchase(
             @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
@@ -71,12 +71,10 @@ public class OrderController {
                 new PurchaseVerificationDTO(orderService.hasConfirmedPurchase(userId, productId)));
     }
 
-    // Order history: paginated and optionally filtered by status and date range
-    // ([from, to] inclusive, whole days in UTC). Sort by createdAt (default) or totalAmount.
-    @GetMapping("/user/{userId}")
+    @GetMapping("/me")
     public ResponseEntity<PageResponseDTO<OrderResponseDTO>> getOrderHistory(
             @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
-            @PathVariable UUID userId,
+            @RequestHeader("X-paulstna-User-ID") UUID userId,
             @RequestParam(required = false) OrderStatus status,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -87,25 +85,25 @@ public class OrderController {
                 userId, status, toStartOfDay(from), toStartOfNextDay(to), page, size, sort, correlationId));
     }
 
-    @GetMapping("/user/{userId}/summary")
+    @GetMapping("/me/summary")
     public ResponseEntity<OrderAccountSummaryDTO> getAccountSummary(
             @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
-            @PathVariable UUID userId) {
+            @RequestHeader("X-paulstna-User-ID") UUID userId) {
         return ResponseEntity.ok(orderService.getAccountSummary(userId));
     }
 
     @PostMapping("/{orderId}/cancel")
     public ResponseEntity<OrderResponseDTO> cancelOrder(
             @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
+            @RequestHeader("X-paulstna-User-ID") UUID userId,
             @PathVariable UUID orderId) {
-        return ResponseEntity.ok(orderService.cancelOrder(orderId));
+        return ResponseEntity.ok(orderService.cancelOrder(orderId, userId));
     }
 
     private static Instant toStartOfDay(LocalDate date) {
         return date != null ? date.atStartOfDay(ZoneOffset.UTC).toInstant() : null;
     }
 
-    // Exclusive upper bound: includes every order placed during the whole 'date' day.
     private static Instant toStartOfNextDay(LocalDate date) {
         return date != null ? date.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant() : null;
     }

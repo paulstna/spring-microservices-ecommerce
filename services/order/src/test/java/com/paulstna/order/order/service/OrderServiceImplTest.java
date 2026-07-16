@@ -75,7 +75,6 @@ class OrderServiceImplTest {
                 .build();
 
         return PlaceOrderRequestDTO.builder()
-                .userId(userId)
                 .currency("USD")
                 .recipientName("Paul Santana")
                 .street("Av. Amazonas 123")
@@ -117,7 +116,7 @@ class OrderServiceImplTest {
         PlaceOrderRequestDTO request = buildRequest();
         when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        OrderResponseDTO result = orderService.placeOrder(request);
+        OrderResponseDTO result = orderService.placeOrder(request, userId);
 
         assertThat(result.getStatus()).isEqualTo(OrderStatus.CREATED);
         assertThat(result.getTotalAmount()).isEqualByComparingTo("36.50"); // 2*10 + 3*5.50
@@ -131,7 +130,7 @@ class OrderServiceImplTest {
         when(orderRepository.findById(orderId)).thenReturn(Optional.of(buildOrder(OrderStatus.CONFIRMED)));
         when(deliveryClient.getShipmentInfoOrderId(CORRELATION_ID, orderId)).thenReturn(shipment);
 
-        OrderResponseDTO result = orderService.getOrderById(orderId, CORRELATION_ID);
+        OrderResponseDTO result = orderService.getOrderById(orderId, userId, CORRELATION_ID);
 
         assertThat(result.getOrderId()).isEqualTo(orderId);
         assertThat(result.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
@@ -145,7 +144,7 @@ class OrderServiceImplTest {
         when(deliveryClient.getShipmentInfoOrderId(CORRELATION_ID, orderId))
                 .thenThrow(new RuntimeException("delivery unavailable"));
 
-        OrderResponseDTO result = orderService.getOrderById(orderId, CORRELATION_ID);
+        OrderResponseDTO result = orderService.getOrderById(orderId, userId, CORRELATION_ID);
 
         assertThat(result.getOrderId()).isEqualTo(orderId);
         assertThat(result.getShipmentInfo()).isNull();
@@ -155,8 +154,22 @@ class OrderServiceImplTest {
     void getOrderById_throwsResourceNotFound_whenMissing() {
         when(orderRepository.findById(orderId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> orderService.getOrderById(orderId, CORRELATION_ID))
+        assertThatThrownBy(() -> orderService.getOrderById(orderId, userId, CORRELATION_ID))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    // An order id is its own handle, so ownership cannot be enforced by leaving the user out
+    // of the route the way the cart and the history do: it has to be checked here.
+    @Test
+    void getOrderById_reportsNotFound_whenTheOrderBelongsToSomeoneElse() {
+        when(orderRepository.findById(orderId)).thenReturn(Optional.of(buildOrder(OrderStatus.CONFIRMED)));
+
+        assertThatThrownBy(() -> orderService.getOrderById(orderId, UUID.randomUUID(), CORRELATION_ID))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        // Not "forbidden": telling the caller it exists but is not theirs would confirm which
+        // order ids are real. It must also not leak the order through the delivery lookup.
+        verifyNoInteractions(deliveryClient);
     }
 
     @Test
@@ -256,7 +269,7 @@ class OrderServiceImplTest {
         when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
         when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        OrderResponseDTO result = orderService.cancelOrder(orderId);
+        OrderResponseDTO result = orderService.cancelOrder(orderId, userId);
 
         assertThat(result.getStatus()).isEqualTo(OrderStatus.CANCELLED);
         verify(orderRepository).save(order);
@@ -266,7 +279,7 @@ class OrderServiceImplTest {
     void cancelOrder_isIdempotent_whenAlreadyCancelled() {
         when(orderRepository.findById(orderId)).thenReturn(Optional.of(buildOrder(OrderStatus.CANCELLED)));
 
-        OrderResponseDTO result = orderService.cancelOrder(orderId);
+        OrderResponseDTO result = orderService.cancelOrder(orderId, userId);
 
         assertThat(result.getStatus()).isEqualTo(OrderStatus.CANCELLED);
         verify(orderRepository, never()).save(any());
@@ -276,7 +289,7 @@ class OrderServiceImplTest {
     void cancelOrder_throwsIllegalState_whenAlreadyConfirmed() {
         when(orderRepository.findById(orderId)).thenReturn(Optional.of(buildOrder(OrderStatus.CONFIRMED)));
 
-        assertThatThrownBy(() -> orderService.cancelOrder(orderId))
+        assertThatThrownBy(() -> orderService.cancelOrder(orderId, userId))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Cannot cancel");
         verify(orderRepository, never()).save(any());
@@ -286,8 +299,18 @@ class OrderServiceImplTest {
     void cancelOrder_throwsResourceNotFound_whenMissing() {
         when(orderRepository.findById(orderId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> orderService.cancelOrder(orderId))
+        assertThatThrownBy(() -> orderService.cancelOrder(orderId, userId))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void cancelOrder_reportsNotFound_andCancelsNothing_whenTheOrderBelongsToSomeoneElse() {
+        when(orderRepository.findById(orderId)).thenReturn(Optional.of(buildOrder(OrderStatus.CREATED)));
+
+        assertThatThrownBy(() -> orderService.cancelOrder(orderId, UUID.randomUUID()))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        verify(orderRepository, never()).save(any());
     }
 
     @Test

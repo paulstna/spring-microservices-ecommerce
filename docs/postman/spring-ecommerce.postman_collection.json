@@ -1582,7 +1582,7 @@
        }
       },
       "url": {
-       "raw": "{{baseUrl}}/cart/api/v1/carts/{{userId}}/items",
+       "raw": "{{baseUrl}}/cart/api/v1/carts/me/items",
        "host": [
         "{{baseUrl}}"
        ],
@@ -1591,7 +1591,7 @@
         "api",
         "v1",
         "carts",
-        "{{userId}}",
+        "me",
         "items"
        ]
       }
@@ -1608,7 +1608,7 @@
        }
       ],
       "url": {
-       "raw": "{{baseUrl}}/cart/api/v1/carts/{{userId}}",
+       "raw": "{{baseUrl}}/cart/api/v1/carts/me",
        "host": [
         "{{baseUrl}}"
        ],
@@ -1617,7 +1617,7 @@
         "api",
         "v1",
         "carts",
-        "{{userId}}"
+        "me"
        ]
       }
      }
@@ -1646,7 +1646,7 @@
        }
       },
       "url": {
-       "raw": "{{baseUrl}}/cart/api/v1/carts/{{userId}}/items/{{productId}}",
+       "raw": "{{baseUrl}}/cart/api/v1/carts/me/items/{{productId}}",
        "host": [
         "{{baseUrl}}"
        ],
@@ -1655,7 +1655,7 @@
         "api",
         "v1",
         "carts",
-        "{{userId}}",
+        "me",
         "items",
         "{{productId}}"
        ]
@@ -1673,7 +1673,7 @@
        }
       ],
       "url": {
-       "raw": "{{baseUrl}}/cart/api/v1/carts/{{userId}}/items/{{productId}}",
+       "raw": "{{baseUrl}}/cart/api/v1/carts/me/items/{{productId}}",
        "host": [
         "{{baseUrl}}"
        ],
@@ -1682,7 +1682,7 @@
         "api",
         "v1",
         "carts",
-        "{{userId}}",
+        "me",
         "items",
         "{{productId}}"
        ]
@@ -1700,7 +1700,7 @@
        }
       ],
       "url": {
-       "raw": "{{baseUrl}}/cart/api/v1/carts/{{userId}}",
+       "raw": "{{baseUrl}}/cart/api/v1/carts/me",
        "host": [
         "{{baseUrl}}"
        ],
@@ -1709,7 +1709,7 @@
         "api",
         "v1",
         "carts",
-        "{{userId}}"
+        "me"
        ]
       }
      }
@@ -1748,7 +1748,7 @@
       ],
       "body": {
        "mode": "raw",
-       "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"currency\": \"USD\",\n  \"paymentMethod\": \"CREDIT_CARD\",\n  \"recipientName\": \"Paul\",\n  \"street\": \"Av. Amazonas 123\",\n  \"city\": \"Quito\",\n  \"state\": \"Pichincha\",\n  \"postalCode\": \"170123\",\n  \"country\": \"EC\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"productName\": \"{{productName}}\", \"quantity\": 1, \"unitPrice\": 329.99 }\n  ]\n}",
+       "raw": "{\n  \"currency\": \"USD\",\n  \"paymentMethod\": \"CREDIT_CARD\",\n  \"recipientName\": \"Paul\",\n  \"street\": \"Av. Amazonas 123\",\n  \"city\": \"Quito\",\n  \"state\": \"Pichincha\",\n  \"postalCode\": \"170123\",\n  \"country\": \"EC\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"productName\": \"{{productName}}\", \"quantity\": 1, \"unitPrice\": 329.99 }\n  ]\n}",
        "options": {
         "raw": {
          "language": "json"
@@ -1831,7 +1831,7 @@
        }
       ],
       "url": {
-       "raw": "{{baseUrl}}/order/api/v1/orders/user/{{userId}}?page=0&size=10&sort=createdAt,desc",
+       "raw": "{{baseUrl}}/order/api/v1/orders/me?page=0&size=10&sort=createdAt,desc",
        "host": [
         "{{baseUrl}}"
        ],
@@ -1840,8 +1840,7 @@
         "api",
         "v1",
         "orders",
-        "user",
-        "{{userId}}"
+        "me"
        ],
        "query": [
         {
@@ -1883,7 +1882,7 @@
        }
       ],
       "url": {
-       "raw": "{{baseUrl}}/order/api/v1/orders/user/{{userId}}?status=CONFIRMED",
+       "raw": "{{baseUrl}}/order/api/v1/orders/me?status=CONFIRMED",
        "host": [
         "{{baseUrl}}"
        ],
@@ -1892,8 +1891,7 @@
         "api",
         "v1",
         "orders",
-        "user",
-        "{{userId}}"
+        "me"
        ],
        "query": [
         {
@@ -1926,7 +1924,7 @@
        }
       ],
       "url": {
-       "raw": "{{baseUrl}}/order/api/v1/orders/user/{{userId}}?from=2026-01-01&to=2026-12-31",
+       "raw": "{{baseUrl}}/order/api/v1/orders/me?from=2026-01-01&to=2026-12-31",
        "host": [
         "{{baseUrl}}"
        ],
@@ -1935,8 +1933,7 @@
         "api",
         "v1",
         "orders",
-        "user",
-        "{{userId}}"
+        "me"
        ],
        "query": [
         {
@@ -1973,7 +1970,7 @@
        }
       ],
       "url": {
-       "raw": "{{baseUrl}}/order/api/v1/orders/user/{{userId}}?sort=totalAmount,desc",
+       "raw": "{{baseUrl}}/order/api/v1/orders/me?sort=totalAmount,desc",
        "host": [
         "{{baseUrl}}"
        ],
@@ -1982,8 +1979,7 @@
         "api",
         "v1",
         "orders",
-        "user",
-        "{{userId}}"
+        "me"
        ],
        "query": [
         {
@@ -2020,7 +2016,7 @@
        }
       ],
       "url": {
-       "raw": "{{baseUrl}}/order/api/v1/orders/user/{{userId}}/summary",
+       "raw": "{{baseUrl}}/order/api/v1/orders/me/summary",
        "host": [
         "{{baseUrl}}"
        ],
@@ -2029,8 +2025,7 @@
         "api",
         "v1",
         "orders",
-        "user",
-        "{{userId}}",
+        "me",
         "summary"
        ]
       }
@@ -2100,7 +2095,7 @@
         ],
         "body": {
          "mode": "raw",
-         "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"currency\": \"USD\",\n  \"paymentMethod\": \"CREDIT_CARD\",\n  \"recipientName\": \"Paul\",\n  \"street\": \"Av. Amazonas 123\",\n  \"city\": \"Quito\",\n  \"state\": \"Pichincha\",\n  \"postalCode\": \"170123\",\n  \"country\": \"EC\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"productName\": \"{{productName}}\", \"quantity\": 100000, \"unitPrice\": 329.99 }\n  ]\n}",
+         "raw": "{\n  \"currency\": \"USD\",\n  \"paymentMethod\": \"CREDIT_CARD\",\n  \"recipientName\": \"Paul\",\n  \"street\": \"Av. Amazonas 123\",\n  \"city\": \"Quito\",\n  \"state\": \"Pichincha\",\n  \"postalCode\": \"170123\",\n  \"country\": \"EC\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"productName\": \"{{productName}}\", \"quantity\": 100000, \"unitPrice\": 329.99 }\n  ]\n}",
          "options": {
           "raw": {
            "language": "json"
@@ -2151,7 +2146,7 @@
         ],
         "body": {
          "mode": "raw",
-         "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"currency\": \"USD\",\n  \"paymentMethod\": \"CREDIT_CARD\",\n  \"recipientName\": \"Paul\",\n  \"street\": \"Av. Amazonas 123\",\n  \"city\": \"Quito\",\n  \"state\": \"Pichincha\",\n  \"postalCode\": \"170123\",\n  \"country\": \"EC\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"productName\": \"{{productName}}\", \"quantity\": 1, \"unitPrice\": 1000000.00 }\n  ]\n}",
+         "raw": "{\n  \"currency\": \"USD\",\n  \"paymentMethod\": \"CREDIT_CARD\",\n  \"recipientName\": \"Paul\",\n  \"street\": \"Av. Amazonas 123\",\n  \"city\": \"Quito\",\n  \"state\": \"Pichincha\",\n  \"postalCode\": \"170123\",\n  \"country\": \"EC\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"productName\": \"{{productName}}\", \"quantity\": 1, \"unitPrice\": 1000000.00 }\n  ]\n}",
          "options": {
           "raw": {
            "language": "json"
@@ -2202,7 +2197,7 @@
         ],
         "body": {
          "mode": "raw",
-         "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"currency\": \"USD\",\n  \"paymentMethod\": \"CREDIT_CARD\",\n  \"recipientName\": \"Paul\",\n  \"street\": \"Rua Augusta 100\",\n  \"city\": \"Sao Paulo\",\n  \"state\": \"SP\",\n  \"postalCode\": \"01000-000\",\n  \"country\": \"BR\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"productName\": \"{{productName}}\", \"quantity\": 1, \"unitPrice\": 329.99 }\n  ]\n}",
+         "raw": "{\n  \"currency\": \"USD\",\n  \"paymentMethod\": \"CREDIT_CARD\",\n  \"recipientName\": \"Paul\",\n  \"street\": \"Rua Augusta 100\",\n  \"city\": \"Sao Paulo\",\n  \"state\": \"SP\",\n  \"postalCode\": \"01000-000\",\n  \"country\": \"BR\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"productName\": \"{{productName}}\", \"quantity\": 1, \"unitPrice\": 329.99 }\n  ]\n}",
          "options": {
           "raw": {
            "language": "json"
@@ -2258,7 +2253,7 @@
         "description": "SAGA_ERROR = excepcion inesperada en el flujo (rama catch). No se dispara por el body. Para provocarlo: deten el servicio de payment (o delivery/inventory) y reenvia esta orden -> el Feign lanza excepcion -> la saga compensa (refund si ya autorizo + release) y marca la orden FAILED(SAGA_ERROR). Con todos los servicios arriba esta orden se CONFIRMA normalmente.",
         "body": {
          "mode": "raw",
-         "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"currency\": \"USD\",\n  \"paymentMethod\": \"CREDIT_CARD\",\n  \"recipientName\": \"Paul\",\n  \"street\": \"Av. Amazonas 123\",\n  \"city\": \"Quito\",\n  \"state\": \"Pichincha\",\n  \"postalCode\": \"170123\",\n  \"country\": \"EC\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"productName\": \"{{productName}}\", \"quantity\": 1, \"unitPrice\": 329.99 }\n  ]\n}",
+         "raw": "{\n  \"currency\": \"USD\",\n  \"paymentMethod\": \"CREDIT_CARD\",\n  \"recipientName\": \"Paul\",\n  \"street\": \"Av. Amazonas 123\",\n  \"city\": \"Quito\",\n  \"state\": \"Pichincha\",\n  \"postalCode\": \"170123\",\n  \"country\": \"EC\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"productName\": \"{{productName}}\", \"quantity\": 1, \"unitPrice\": 329.99 }\n  ]\n}",
          "options": {
           "raw": {
            "language": "json"
@@ -2619,7 +2614,7 @@
        }
       ],
       "url": {
-       "raw": "{{baseUrl}}/notification/api/v1/notifications/user/{{userId}}",
+       "raw": "{{baseUrl}}/notification/api/v1/notifications/me",
        "host": [
         "{{baseUrl}}"
        ],
@@ -2628,8 +2623,7 @@
         "api",
         "v1",
         "notifications",
-        "user",
-        "{{userId}}"
+        "me"
        ]
       }
      }
@@ -3587,7 +3581,7 @@
        }
       ],
       "url": {
-       "raw": "{{baseUrl}}/cart/api/v1/carts/{{userId}}",
+       "raw": "{{baseUrl}}/cart/api/v1/carts/me",
        "host": [
         "{{baseUrl}}"
        ],
@@ -3596,7 +3590,7 @@
         "api",
         "v1",
         "carts",
-        "{{userId}}"
+        "me"
        ]
       }
      }
@@ -3815,7 +3809,7 @@
        }
       ],
       "url": {
-       "raw": "{{baseUrl}}/order/api/v1/orders/user/{{userId}}?status=NOPE",
+       "raw": "{{baseUrl}}/order/api/v1/orders/me?status=NOPE",
        "host": [
         "{{baseUrl}}"
        ],
@@ -3824,8 +3818,7 @@
         "api",
         "v1",
         "orders",
-        "user",
-        "{{userId}}"
+        "me"
        ],
        "query": [
         {

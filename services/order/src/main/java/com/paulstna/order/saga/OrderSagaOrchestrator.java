@@ -29,8 +29,8 @@ public class OrderSagaOrchestrator {
     private final SagaClient sagaClient;
     private final OrderEventPublisher eventPublisher;
 
-    public OrderResponseDTO placeOrder(PlaceOrderRequestDTO request, String correlationId) {
-        OrderResponseDTO order = orderService.placeOrder(request);
+    public OrderResponseDTO placeOrder(PlaceOrderRequestDTO request, String correlationId, UUID userId) {
+        OrderResponseDTO order = orderService.placeOrder(request, userId);
         log.info("Saga started for order {} (correlationId={})", order.getOrderId(), correlationId);
         return process(order, correlationId);
     }

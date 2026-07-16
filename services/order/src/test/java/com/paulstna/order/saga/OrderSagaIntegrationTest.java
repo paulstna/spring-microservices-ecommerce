@@ -76,6 +76,9 @@ class OrderSagaIntegrationTest {
     static KafkaContainer kafka =
             new KafkaContainer(DockerImageName.parse("apache/kafka-native:3.8.1"));
 
+    // The caller's identity now arrives from the gateway rather than the payload.
+    private static final UUID USER_ID = UUID.randomUUID();
+
     @Autowired
     private OrderSagaOrchestrator orchestrator;
 
@@ -100,7 +103,7 @@ class OrderSagaIntegrationTest {
         when(deliveryClient.createShipment(anyString(), any(DeliveryCreateRequest.class)))
                 .thenReturn(new DeliveryOperationResult(DeliveryStatus.CREATED, "TRK-1", "ok"));
 
-        OrderResponseDTO result = orchestrator.placeOrder(newRequest(), "corr-happy");
+        OrderResponseDTO result = orchestrator.placeOrder(newRequest(), "corr-happy", USER_ID);
 
         assertThat(result.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
 
@@ -127,7 +130,7 @@ class OrderSagaIntegrationTest {
         when(paymentClient.authorize(anyString(), any(PaymentAuthorizeRequest.class)))
                 .thenReturn(new PaymentOperationResult(PaymentStatus.FAILED, null, "declined"));
 
-        OrderResponseDTO result = orchestrator.placeOrder(newRequest(), "corr-declined");
+        OrderResponseDTO result = orchestrator.placeOrder(newRequest(), "corr-declined", USER_ID);
 
         assertThat(result.getStatus()).isEqualTo(OrderStatus.FAILED);
 
@@ -147,7 +150,6 @@ class OrderSagaIntegrationTest {
 
     private PlaceOrderRequestDTO newRequest() {
         return PlaceOrderRequestDTO.builder()
-                .userId(UUID.randomUUID())
                 .currency("USD")
                 .recipientName("Paul")
                 .street("Av. Amazonas")

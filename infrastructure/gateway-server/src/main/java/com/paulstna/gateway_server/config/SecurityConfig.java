@@ -51,6 +51,9 @@ public class SecurityConfig {
                         .pathMatchers("/cart/**").authenticated()
                         // Admin order management (exact path: keeps POST /orders and /orders/** for users).
                         .pathMatchers(HttpMethod.GET, "/order/api/v1/orders").hasRole("ADMIN")
+                        // Forcing an order's status is an operator tool, not a shopper action:
+                        // it bypasses the saga. Gated like delivery's equivalent below.
+                        .pathMatchers(HttpMethod.PATCH, "/order/api/v1/orders/*/status").hasRole("ADMIN")
                         .pathMatchers("/order/**").authenticated()
                         .pathMatchers("/notification/**").authenticated()
                         .pathMatchers("/user/**").authenticated()

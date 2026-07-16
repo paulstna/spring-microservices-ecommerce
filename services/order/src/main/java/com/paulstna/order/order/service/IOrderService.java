@@ -12,9 +12,9 @@ import java.util.UUID;
 
 public interface IOrderService {
 
-    OrderResponseDTO placeOrder(PlaceOrderRequestDTO request);
+    OrderResponseDTO placeOrder(PlaceOrderRequestDTO request, UUID userId);
 
-    OrderResponseDTO getOrderById(UUID orderId, String correlationId);
+    OrderResponseDTO getOrderById(UUID orderId, UUID userId, String correlationId);
 
     PageResponseDTO<OrderResponseDTO> getOrderHistory(UUID userId, OrderStatus status,
                                                       Instant from, Instant to,
@@ -27,7 +27,7 @@ public interface IOrderService {
                                                    Instant from, Instant to,
                                                    int page, int size, String sort);
 
-    OrderResponseDTO cancelOrder(UUID orderId);
+    OrderResponseDTO cancelOrder(UUID orderId, UUID userId);
 
     OrderResponseDTO updateOrderStatus(UUID orderId, OrderStatus newStatus,
                                        OrderFailureReason failureReason);

@@ -11,13 +11,14 @@ import lombok.experimental.UtilityClass;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 @UtilityClass
 public class OrderMapper {
 
-    public Order toEntity(PlaceOrderRequestDTO dto) {
+    public Order toEntity(PlaceOrderRequestDTO dto, UUID userId) {
         Order order = new Order();
-        order.setUserId(dto.getUserId());
+        order.setUserId(userId);
         order.setCurrency(dto.getCurrency());
         order.setRecipientName(dto.getRecipientName());
         order.setStreet(dto.getStreet());

@@ -68,7 +68,7 @@ class OrderSagaOrchestratorTest {
 
     @Test
     void placeOrder_confirmsOrder_onHappyPath() {
-        when(orderService.placeOrder(any())).thenReturn(buildOrder(OrderStatus.CREATED));
+        when(orderService.placeOrder(any(), any())).thenReturn(buildOrder(OrderStatus.CREATED));
         when(sagaClient.reserve(anyString(), any(StockReservationRequest.class)))
                 .thenReturn(new StockReservationResult(StockStatus.RESERVED, "ok"));
         when(sagaClient.authorize(anyString(), any(PaymentAuthorizeRequest.class)))
@@ -76,7 +76,7 @@ class OrderSagaOrchestratorTest {
         when(sagaClient.createShipment(anyString(), any(DeliveryCreateRequest.class)))
                 .thenReturn(new DeliveryOperationResult(DeliveryStatus.CREATED, "TRK-1", "ok"));
 
-        OrderResponseDTO result = orchestrator.placeOrder(request, "corr-1");
+        OrderResponseDTO result = orchestrator.placeOrder(request, "corr-1", userId);
 
         assertThat(result.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
         verify(orderService).updateOrderStatus(orderId, OrderStatus.INVENTORY_RESERVED, null);
@@ -91,11 +91,11 @@ class OrderSagaOrchestratorTest {
 
     @Test
     void placeOrder_failsOutOfStock_whenReserveInsufficient() {
-        when(orderService.placeOrder(any())).thenReturn(buildOrder(OrderStatus.CREATED));
+        when(orderService.placeOrder(any(), any())).thenReturn(buildOrder(OrderStatus.CREATED));
         when(sagaClient.reserve(anyString(), any(StockReservationRequest.class)))
                 .thenReturn(new StockReservationResult(StockStatus.INSUFFICIENT, "no stock"));
 
-        OrderResponseDTO result = orchestrator.placeOrder(request, "corr-1");
+        OrderResponseDTO result = orchestrator.placeOrder(request, "corr-1", userId);
 
         assertThat(result.getStatus()).isEqualTo(OrderStatus.FAILED);
         verify(orderService).updateOrderStatus(orderId, OrderStatus.FAILED, OrderFailureReason.OUT_OF_STOCK);
@@ -107,13 +107,13 @@ class OrderSagaOrchestratorTest {
 
     @Test
     void placeOrder_failsPayment_andReleasesInventory_whenDeclined() {
-        when(orderService.placeOrder(any())).thenReturn(buildOrder(OrderStatus.CREATED));
+        when(orderService.placeOrder(any(), any())).thenReturn(buildOrder(OrderStatus.CREATED));
         when(sagaClient.reserve(anyString(), any(StockReservationRequest.class)))
                 .thenReturn(new StockReservationResult(StockStatus.RESERVED, "ok"));
         when(sagaClient.authorize(anyString(), any(PaymentAuthorizeRequest.class)))
                 .thenReturn(new PaymentOperationResult(PaymentStatus.FAILED, null, "declined"));
 
-        OrderResponseDTO result = orchestrator.placeOrder(request, "corr-1");
+        OrderResponseDTO result = orchestrator.placeOrder(request, "corr-1", userId);
 
         assertThat(result.getStatus()).isEqualTo(OrderStatus.FAILED);
         verify(orderService).updateOrderStatus(orderId, OrderStatus.FAILED, OrderFailureReason.PAYMENT_FAILED);
@@ -126,7 +126,7 @@ class OrderSagaOrchestratorTest {
 
     @Test
     void placeOrder_failsDelivery_andCompensatesPaymentAndInventory() {
-        when(orderService.placeOrder(any())).thenReturn(buildOrder(OrderStatus.CREATED));
+        when(orderService.placeOrder(any(), any())).thenReturn(buildOrder(OrderStatus.CREATED));
         when(sagaClient.reserve(anyString(), any(StockReservationRequest.class)))
                 .thenReturn(new StockReservationResult(StockStatus.RESERVED, "ok"));
         when(sagaClient.authorize(anyString(), any(PaymentAuthorizeRequest.class)))
@@ -134,7 +134,7 @@ class OrderSagaOrchestratorTest {
         when(sagaClient.createShipment(anyString(), any(DeliveryCreateRequest.class)))
                 .thenReturn(new DeliveryOperationResult(DeliveryStatus.FAILED, null, "not serviceable"));
 
-        OrderResponseDTO result = orchestrator.placeOrder(request, "corr-1");
+        OrderResponseDTO result = orchestrator.placeOrder(request, "corr-1", userId);
 
         assertThat(result.getStatus()).isEqualTo(OrderStatus.FAILED);
         verify(orderService).updateOrderStatus(orderId, OrderStatus.FAILED, OrderFailureReason.DELIVERY_FAILED);
