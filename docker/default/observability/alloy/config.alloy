@@ -1,0 +1,62 @@
+// Grafana Alloy: collects the stdout of every container on the Docker host and ships it to
+// Loki. Alloy replaces Promtail, which reaches end of life in March 2026.
+//
+// Reading logs off the Docker socket means the services need no logging config, no sidecar
+// and no file mounts: whatever they already print is collected.
+
+// Discover the running containers.
+discovery.docker "containers" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "10s"
+}
+
+// Turn Docker metadata into the labels we actually want to query by. Keep this list short:
+// in Loki every label combination is a separate stream, so labels are for low-cardinality
+// dimensions you filter on, not for data.
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  // Docker reports "/order-ms"; strip the leading slash.
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  // The compose service name ("order", "grafana", ...) is the nicest thing to group by.
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "containers" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.containers.output
+  labels     = { job = "docker" }
+  forward_to = [loki.process.spring.receiver]
+}
+
+// Extract the log level so Grafana can colour and filter by it. The Spring log line looks
+// like:  2026-07-16T17:29:40.345Z  WARN [order,<traceId>,<spanId>] 1 --- [order] ...
+//
+// The traceId is deliberately NOT turned into a label: it is unique per request, and a
+// label that unique would create one Loki stream per request. It stays in the line, and the
+// Grafana datasource pulls it out at query time to build the link to Tempo.
+loki.process "spring" {
+  stage.regex {
+    expression = "^\\S+\\s+(?P<level>TRACE|DEBUG|INFO|WARN|ERROR)\\s"
+  }
+
+  stage.labels {
+    values = { level = "" }
+  }
+
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

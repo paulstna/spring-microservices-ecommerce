@@ -1,0 +1,42 @@
+# Single-binary Loki for the production-like stack. Same shape as dev, but chunks live on
+# a persistent volume and are kept for 7 days, matching Tempo's trace retention so a log
+# line and the trace it links to expire together.
+#
+# Storage is still the local filesystem. A real production Loki would use object storage
+# (S3/GCS) and run its components (ingester, querier, compactor) as separate replicas.
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  log_level: warn
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: 2024-01-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+limits_config:
+  retention_period: 168h
+  reject_old_samples: false
+
+compactor:
+  working_directory: /loki/compactor
+  delete_request_store: filesystem
+  retention_enabled: true
