@@ -3,8 +3,12 @@
   "enabled": true,
   "roles": {
     "realm": [
-      { "name": "USER" },
-      { "name": "ADMIN" }
+      {
+        "name": "USER"
+      },
+      {
+        "name": "ADMIN"
+      }
     ]
   },
   "clients": [
@@ -12,10 +16,33 @@
       "clientId": "ecommerce-app",
       "enabled": true,
       "publicClient": true,
-      "directAccessGrantsEnabled": true,
+      "directAccessGrantsEnabled": false,
       "standardFlowEnabled": true,
-      "redirectUris": ["*"],
-      "webOrigins": ["*"]
+      "redirectUris": [
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173"
+      ],
+      "serviceAccountsEnabled": false,
+      "implicitFlowEnabled": false,
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*"
+      }
+    },
+    {
+      "clientId": "ecommerce-testing",
+      "name": "Automated API testing (Postman / scripts) - not for browsers",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "fullScopeAllowed": true
     }
   ],
   "users": [
@@ -27,9 +54,15 @@
       "lastName": "Stna",
       "email": "paul@example.com",
       "credentials": [
-        { "type": "password", "value": "paul", "temporary": false }
+        {
+          "type": "password",
+          "value": "paul",
+          "temporary": false
+        }
       ],
-      "realmRoles": ["USER"]
+      "realmRoles": [
+        "USER"
+      ]
     },
     {
       "username": "admin",
@@ -39,9 +72,16 @@
       "lastName": "Stna",
       "email": "admin@example.com",
       "credentials": [
-        { "type": "password", "value": "admin", "temporary": false }
+        {
+          "type": "password",
+          "value": "admin",
+          "temporary": false
+        }
       ],
-      "realmRoles": ["USER", "ADMIN"]
+      "realmRoles": [
+        "USER",
+        "ADMIN"
+      ]
     }
   ]
 }

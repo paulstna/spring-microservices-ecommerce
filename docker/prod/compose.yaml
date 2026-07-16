@@ -43,6 +43,9 @@ services:
       service: microservice-eureka-server-config
     environment:
       SPRING_APPLICATION_NAME: gateway-server
+      # Which browser origins may call the API. In a real deployment this is the front end's
+      # public domain; there is no wildcard fallback because the requests carry a bearer token.
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
     depends_on:
       keycloak:
         condition: service_started

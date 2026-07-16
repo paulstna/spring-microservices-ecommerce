@@ -57,6 +57,14 @@ spring:
           issuer-uri: http://localhost:8090/realms/ecommerce
           jwk-set-uri: http://keycloak:8080/realms/ecommerce/protocol/openid-connect/certs
 
+# Origins allowed to call this API from a browser. Never "*": these requests carry a bearer
+# token, and a credentialed request cannot be answered with a wildcard. Override per
+# environment with CORS_ALLOWED_ORIGINS (comma-separated) — in a real deployment this is the
+# front end's public domain, not localhost.
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+
 # Aggregated API docs: one Swagger UI at the gateway (/swagger-ui.html) with a
 # dropdown per service. Each url is the service's /v3/api-docs reached *through*
 # the gateway (StripPrefix=1 turns /inventory/v3/api-docs into /v3/api-docs

@@ -30,6 +30,18 @@ management:
         # Grafana panel links straight to the Tempo trace that caused it. They only work
         # because micrometer-tracing is on the classpath (added in the tracing block).
         enabled: true
+  observations:
+    http:
+      client:
+        requests:
+          # Three instrumentations want to be called "http.client.requests" and each tags it
+          # differently: Spring's own client (only used here by the Eureka registry client),
+          # Feign, and Spring Cloud Gateway's proxied routes. A Prometheus registry requires
+          # one tag set per meter name, so whichever registers first wins and the rest are
+          # dropped — silently, after one warning. Eureka always won, which cost us the
+          # metrics that actually matter: the saga's Feign calls and the gateway's routes.
+          # Renaming the low-value one leaves the standard name to them.
+          name: eureka.client.requests
   metrics:
     tags:
       # Label every metric with its service, so one dashboard can break down by service.
