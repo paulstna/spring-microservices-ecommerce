@@ -9,16 +9,6 @@ spring:
   flyway:
     enabled: true
 
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info,metrics
-  endpoint:
-    health:
-      probes:
-        enabled: true
-
 logging:
   level:
     root: WARN

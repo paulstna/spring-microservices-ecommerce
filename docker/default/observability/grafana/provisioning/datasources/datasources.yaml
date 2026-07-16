@@ -1,5 +1,5 @@
-# Auto-provisioned Grafana data sources. Tempo is added now (tracing block);
-# Prometheus and Loki will be added in the metrics and logs blocks.
+# Auto-provisioned Grafana data sources. Tempo (traces) and Prometheus (metrics) are
+# wired; Loki will be added in the logs block.
 apiVersion: 1
 
 datasources:
@@ -11,3 +11,16 @@ datasources:
     isDefault: true
     jsonData:
       httpMethod: GET
+
+  - name: Prometheus
+    type: prometheus
+    uid: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    jsonData:
+      httpMethod: POST
+      # Turn the traceId exemplar Micrometer attaches to a sample into a link that
+      # opens that exact trace in Tempo: a latency spike -> the request that caused it.
+      exemplarTraceIdDestinations:
+        - name: trace_id
+          datasourceUid: tempo

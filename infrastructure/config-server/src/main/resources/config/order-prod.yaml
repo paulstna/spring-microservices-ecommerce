@@ -24,16 +24,6 @@ spring:
         spring.json.add.type.headers: false
         max.block.ms: 3000
 
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info,metrics
-  endpoint:
-    health:
-      probes:
-        enabled: true
-
 logging:
   level:
     root: WARN

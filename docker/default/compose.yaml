@@ -181,6 +181,21 @@ services:
     networks:
       - paulstna
 
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: prometheus-ms
+    command:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      # Store the traceId exemplars the services expose, so Grafana can link a metric
+      # to its Tempo trace. Off by default; it is still an opt-in feature flag.
+      - --enable-feature=exemplar-storage
+    volumes:
+      - ./observability/prometheus/prometheus.yaml:/etc/prometheus/prometheus.yaml
+    ports:
+      - "9090:9090"
+    networks:
+      - paulstna
+
   grafana:
     image: grafana/grafana:11.3.0
     container_name: grafana-ms
@@ -194,6 +209,7 @@ services:
       - ./observability/grafana/provisioning:/etc/grafana/provisioning
     depends_on:
       - tempo
+      - prometheus
     networks:
       - paulstna
 

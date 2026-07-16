@@ -1,0 +1,31 @@
+# Prometheus for the local/dev stack. Scrapes each service's Actuator endpoint over
+# the compose network (the services publish no host ports, so targets use the compose
+# service name + the port each service declares in its config-server yaml).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: spring-services
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["gatewayserver:8080"]
+        labels: { service: gateway-server }
+      - targets: ["user:8081"]
+        labels: { service: user }
+      - targets: ["inventory:8082"]
+        labels: { service: inventory }
+      - targets: ["payment:8083"]
+        labels: { service: payment }
+      - targets: ["delivery:8084"]
+        labels: { service: delivery }
+      - targets: ["order:8085"]
+        labels: { service: order }
+      - targets: ["notification:8086"]
+        labels: { service: notification }
+      - targets: ["cart:8087"]
+        labels: { service: cart }
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

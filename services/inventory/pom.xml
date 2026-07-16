@@ -47,6 +47,14 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-opentelemetry</artifactId>
 		</dependency>
+		<!-- Observability: expose metrics at /actuator/prometheus for Prometheus to scrape.
+		     The Boot 4 autoconfig already ships in spring-boot-micrometer-metrics (pulled by
+		     starter-actuator); only the registry itself is missing. Because micrometer-tracing
+		     is on the classpath too, this also wires trace exemplars (metric -> Tempo trace). -->
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-registry-prometheus</artifactId>
+		</dependency>
 		<!-- Propagate the trace context across Feign calls -->
 		<dependency>
 			<groupId>io.github.openfeign</groupId>

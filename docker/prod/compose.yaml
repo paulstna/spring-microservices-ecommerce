@@ -137,8 +137,11 @@ services:
     environment:
       SPRING_APPLICATION_NAME: delivery
       SPRING_DATASOURCE_URL: jdbc:postgresql://delivery-db:5432/deliverydb
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
     depends_on:
       delivery-db:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
 
   order:
@@ -262,6 +265,25 @@ services:
     networks:
       - paulstna
 
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: prometheus-ms
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      # Store the traceId exemplars the services expose, so Grafana can link a metric
+      # to its Tempo trace. Off by default; it is still an opt-in feature flag.
+      - --enable-feature=exemplar-storage
+    volumes:
+      - ./observability/prometheus/prometheus.yaml:/etc/prometheus/prometheus.yaml
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - paulstna
+
   grafana:
     image: grafana/grafana:11.3.0
     container_name: grafana-ms
@@ -277,6 +299,7 @@ services:
       - grafana-data:/var/lib/grafana
     depends_on:
       - tempo
+      - prometheus
     networks:
       - paulstna
 
@@ -334,6 +357,7 @@ volumes:
   notification-db-data:
   keycloak-db-data:
   tempo-data:
+  prometheus-data:
   grafana-data:
 
 networks:

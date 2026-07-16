@@ -16,12 +16,16 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
 
     // Order history with optional status and date-range filters (each filter is
     // skipped when its parameter is null). The date window is [from, to).
+    //
+    // The CASTs are load-bearing on PostgreSQL: an optional filter binds its parameter
+    // twice, and the bare `:param IS NULL` occurrence carries no type, so Postgres gives up
+    // with "could not determine data type of parameter". H2 infers it and stays quiet.
     @Query("""
             SELECT o FROM Order o
             WHERE o.userId = :userId
-              AND (:status IS NULL OR o.status = :status)
-              AND (:from IS NULL OR o.createdAt >= :from)
-              AND (:to IS NULL OR o.createdAt < :to)
+              AND (CAST(:status AS STRING) IS NULL OR o.status = :status)
+              AND (CAST(:from AS INSTANT) IS NULL OR o.createdAt >= :from)
+              AND (CAST(:to AS INSTANT) IS NULL OR o.createdAt < :to)
             """)
     Page<Order> findUserHistory(@Param("userId") UUID userId,
                                 @Param("status") OrderStatus status,
@@ -33,10 +37,10 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     // as the per-user history plus an optional userId filter. The window is [from, to).
     @Query("""
             SELECT o FROM Order o
-            WHERE (:status IS NULL OR o.status = :status)
-              AND (:userId IS NULL OR o.userId = :userId)
-              AND (:from IS NULL OR o.createdAt >= :from)
-              AND (:to IS NULL OR o.createdAt < :to)
+            WHERE (CAST(:status AS STRING) IS NULL OR o.status = :status)
+              AND (CAST(:userId AS java.util.UUID) IS NULL OR o.userId = :userId)
+              AND (CAST(:from AS INSTANT) IS NULL OR o.createdAt >= :from)
+              AND (CAST(:to AS INSTANT) IS NULL OR o.createdAt < :to)
             """)
     Page<Order> findOrders(@Param("status") OrderStatus status,
                            @Param("userId") UUID userId,

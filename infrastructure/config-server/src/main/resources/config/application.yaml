@@ -22,6 +22,25 @@ management:
     metrics:
       export:
         enabled: false
+  prometheus:
+    metrics:
+      export:
+        # Prometheus scrapes /actuator/prometheus (see docker/*/observability/prometheus).
+        # Exemplars attach the current traceId to a sample, so a latency spike in a
+        # Grafana panel links straight to the Tempo trace that caused it. They only work
+        # because micrometer-tracing is on the classpath (added in the tracing block).
+        enabled: true
+  metrics:
+    tags:
+      # Label every metric with its service, so one dashboard can break down by service.
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        # Publish latency buckets for HTTP requests. Without this only count/sum/max
+        # exist, so Grafana cannot compute a p95 (and exemplars have no bucket to hang
+        # off). Buckets are aggregatable across instances, unlike client-side
+        # percentiles, which is what a real multi-instance deployment needs.
+        http.server.requests: true
 
 spring:
   kafka:
