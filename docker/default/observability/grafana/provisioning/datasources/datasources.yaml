@@ -1,0 +1,13 @@
+# Auto-provisioned Grafana data sources. Tempo is added now (tracing block);
+# Prometheus and Loki will be added in the metrics and logs blocks.
+apiVersion: 1
+
+datasources:
+  - name: Tempo
+    type: tempo
+    uid: tempo
+    access: proxy
+    url: http://tempo:3200
+    isDefault: true
+    jsonData:
+      httpMethod: GET

@@ -247,6 +247,39 @@ services:
     volumes:
       - notification-db-data:/var/lib/postgresql/data
 
+  # Observability stack
+  tempo:
+    image: grafana/tempo:2.6.1
+    container_name: tempo-ms
+    restart: unless-stopped
+    command: [ "-config.file=/etc/tempo/tempo.yaml" ]
+    volumes:
+      - ./observability/tempo/tempo.yaml:/etc/tempo/tempo.yaml
+      - tempo-data:/var/tempo
+    ports:
+      - "3200:3200"   
+      - "4318:4318"   
+    networks:
+      - paulstna
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: grafana-ms
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - tempo
+    networks:
+      - paulstna
+
   # Keycloak
   keycloak-db:
     image: postgres:16-alpine
@@ -300,6 +333,8 @@ volumes:
   order-db-data:
   notification-db-data:
   keycloak-db-data:
+  tempo-data:
+  grafana-data:
 
 networks:
   paulstna:

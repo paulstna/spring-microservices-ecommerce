@@ -168,6 +168,35 @@ services:
       redis:
         condition: service_healthy
 
+  # Observability stack
+  tempo:
+    image: grafana/tempo:2.6.1
+    container_name: tempo-ms
+    command: [ "-config.file=/etc/tempo/tempo.yaml" ]
+    volumes:
+      - ./observability/tempo/tempo.yaml:/etc/tempo/tempo.yaml
+    ports:
+      - "3200:3200"   
+      - "4318:4318"  
+    networks:
+      - paulstna
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: grafana-ms
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning
+    depends_on:
+      - tempo
+    networks:
+      - paulstna
+
   # KeyCloak service
   keycloak:
     image: quay.io/keycloak/keycloak:26.0

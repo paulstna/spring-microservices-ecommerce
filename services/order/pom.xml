@@ -41,6 +41,18 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>
+		<!-- Observability: distributed tracing via OpenTelemetry, exported to Tempo (OTLP).
+		     This starter pulls the Boot 4 tracing autoconfig (spring-boot-micrometer-tracing-opentelemetry
+		     + spring-boot-opentelemetry) that spring-boot-starter-actuator does NOT bring in on its own. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-opentelemetry</artifactId>
+		</dependency>
+		<!-- Propagate the trace context across Feign calls to the downstream services -->
+		<dependency>
+			<groupId>io.github.openfeign</groupId>
+			<artifactId>feign-micrometer</artifactId>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-data-jpa</artifactId>
