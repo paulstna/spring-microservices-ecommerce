@@ -25,4 +25,15 @@ public class NotificationController {
             @RequestHeader("X-paulstna-User-ID") UUID userId) {
         return ResponseEntity.ok(notificationService.getByUserId(userId));
     }
+
+    // A notification has an identity of its own, so its id cannot be dropped from the path
+    // the way /me replaced /user/{userId}. Ownership is enforced in the lookup instead, and
+    // someone else's notification answers 404 rather than 403 so ids cannot be probed.
+    @PatchMapping("/{notificationId}/read")
+    public ResponseEntity<NotificationResponseDTO> markAsRead(
+            @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
+            @RequestHeader("X-paulstna-User-ID") UUID userId,
+            @PathVariable UUID notificationId) {
+        return ResponseEntity.ok(notificationService.markAsRead(notificationId, userId));
+    }
 }

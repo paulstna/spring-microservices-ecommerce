@@ -67,6 +67,14 @@
   {
    "key": "reviewId",
    "value": ""
+  },
+  {
+   "key": "notificationId",
+   "value": ""
+  },
+  {
+   "key": "firstReadAt",
+   "value": ""
   }
  ],
  "item": [
@@ -2604,7 +2612,36 @@
    "name": "8. Notification",
    "item": [
     {
-     "name": "Get notifications by user",
+     "name": "Get my notifications",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);",
+         "const b = pm.response.json();",
+         "pm.test('the order confirmation is there', () =>",
+         "    b.some(n => n.type === 'ORDER_CONFIRMED'));",
+         "// Folder 7 walked the shipment to DELIVERED, so delivery published two events the",
+         "// buyer cares about. Both must arrive: they are separate notification types",
+         "// precisely so the second is not mistaken for a duplicate of the first.",
+         "pm.test('shipping produced its own notifications', () => {",
+         "    pm.expect(b.some(n => n.type === 'SHIPMENT_SHIPPED')).to.be.true;",
+         "    pm.expect(b.some(n => n.type === 'SHIPMENT_DELIVERED')).to.be.true;",
+         "});",
+         "pm.test('the shipped notification carries the tracking number', () =>",
+         "    b.filter(n => n.type === 'SHIPMENT_SHIPPED')",
+         "     .every(n => n.message.includes('Tracking number')));",
+         "// `status` used to mean 'the email was sent' and was always SENT, sitting next to",
+         "// orderId where it read like the order's own status. It is no longer exposed.",
+         "pm.test('no misleading status field', () => b.every(n => n.status === undefined));",
+         "pm.test('all unread to begin with', () => b.every(n => n.readAt === null));",
+         "pm.collectionVariables.set('notificationId', b[0].id);"
+        ]
+       }
+      }
+     ],
      "request": {
       "method": "GET",
       "header": [
@@ -2624,6 +2661,134 @@
         "v1",
         "notifications",
         "me"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Mark notification as read",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);",
+         "const b = pm.response.json();",
+         "pm.test('readAt is stamped', () => b.readAt !== null && b.readAt !== undefined);",
+         "pm.collectionVariables.set('firstReadAt', b.readAt);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/notification/api/v1/notifications/{{notificationId}}/read",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "notification",
+        "api",
+        "v1",
+        "notifications",
+        "{{notificationId}}",
+        "read"
+       ]
+      }
+     }
+    },
+    {
+     "name": "Mark as read again -> timestamp unchanged",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('status 200', () => pm.response.code === 200);",
+         "pm.test('re-reading does not move readAt', () =>",
+         "    pm.response.json().readAt === pm.collectionVariables.get('firstReadAt'));"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/notification/api/v1/notifications/{{notificationId}}/read",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "notification",
+        "api",
+        "v1",
+        "notifications",
+        "{{notificationId}}",
+        "read"
+       ]
+      }
+     }
+    },
+    {
+     "name": "ADMIN marks someone else's notification -> expect 404",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "// The notification exists, it just is not the caller's. 404 rather than 403 so the",
+         "// response cannot be used to find out which ids are real.",
+         "pm.test('status 404', () => pm.response.code === 404);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{adminToken}}",
+         "type": "string"
+        }
+       ]
+      },
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "X-paulstna-Correlation-ID",
+        "value": "{{correlationId}}"
+       }
+      ],
+      "url": {
+       "raw": "{{baseUrl}}/notification/api/v1/notifications/{{notificationId}}/read",
+       "host": [
+        "{{baseUrl}}"
+       ],
+       "path": [
+        "notification",
+        "api",
+        "v1",
+        "notifications",
+        "{{notificationId}}",
+        "read"
        ]
       }
      }

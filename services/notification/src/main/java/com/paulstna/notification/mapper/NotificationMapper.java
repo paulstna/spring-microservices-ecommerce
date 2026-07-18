@@ -9,7 +9,7 @@ public class NotificationMapper {
     public NotificationResponseDTO toResponse(Notification n) {
         return NotificationResponseDTO.builder()
                 .id(n.getId()).orderId(n.getOrderId()).userId(n.getUserId())
-                .type(n.getType()).message(n.getMessage()).status(n.getStatus())
+                .type(n.getType()).message(n.getMessage()).readAt(n.getReadAt())
                 .createdAt(n.getCreatedAt()).build();
     }
 }
