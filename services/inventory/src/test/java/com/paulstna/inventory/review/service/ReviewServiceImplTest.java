@@ -85,16 +85,28 @@ class ReviewServiceImplTest {
     }
 
     @Test
-    void createReview_verifiedFalse_whenOrderServiceUnavailable() {
+    void createReview_rejectsReview_whenPurchaseNotVerified() {
+        when(reviewRepository.existsByProductIdAndUserId(PRODUCT_ID, USER_ID)).thenReturn(false);
+        when(orderClient.verifyPurchase(anyString(), any(), any()))
+                .thenReturn(new PurchaseVerification(false));
+
+        assertThatThrownBy(() -> reviewService.createReview(PRODUCT_ID, USER_ID, request(4), CORRELATION_ID))
+                .isInstanceOf(ForbiddenOperationException.class);
+
+        verify(reviewRepository, never()).save(any());
+    }
+
+    @Test
+    void createReview_failsClosed_whenOrderServiceUnavailable() {
         when(reviewRepository.existsByProductIdAndUserId(PRODUCT_ID, USER_ID)).thenReturn(false);
         when(orderClient.verifyPurchase(anyString(), any(), any()))
                 .thenThrow(new RuntimeException("order down"));
-        when(reviewRepository.save(any(Review.class))).thenAnswer(inv -> inv.getArgument(0));
-        stubRecompute(4.0, 1);
 
-        ReviewResponseDTO result = reviewService.createReview(PRODUCT_ID, USER_ID, request(4), CORRELATION_ID);
+        // The purchase cannot be proven, so the review must be rejected, not saved unverified.
+        assertThatThrownBy(() -> reviewService.createReview(PRODUCT_ID, USER_ID, request(4), CORRELATION_ID))
+                .isInstanceOf(ForbiddenOperationException.class);
 
-        assertThat(result.isVerifiedPurchase()).isFalse();
+        verify(reviewRepository, never()).save(any());
     }
 
     @Test
@@ -110,7 +122,7 @@ class ReviewServiceImplTest {
     @Test
     void createReview_recomputesProductRating() {
         when(reviewRepository.existsByProductIdAndUserId(PRODUCT_ID, USER_ID)).thenReturn(false);
-        when(orderClient.verifyPurchase(anyString(), any(), any())).thenReturn(new PurchaseVerification(false));
+        when(orderClient.verifyPurchase(anyString(), any(), any())).thenReturn(new PurchaseVerification(true));
         when(reviewRepository.save(any(Review.class))).thenAnswer(inv -> inv.getArgument(0));
         // avg 4.333.. must be rounded to 4.3 and count propagated to the product.
         stubRecompute(4.333333, 3);

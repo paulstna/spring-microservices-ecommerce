@@ -31,6 +31,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -98,13 +99,48 @@ class InventoryServiceImplTest {
                 .thenReturn(new PageImpl<>(List.of(low)));
         when(productRepository.findAllById(any())).thenReturn(List.of(product));
 
-        PageResponseDTO<InventoryResponseDTO> result = inventoryService.getInventoryOverview(5, 0, 20);
+        PageResponseDTO<InventoryResponseDTO> result = inventoryService.getInventoryOverview(null, 5, 0, 20);
 
         assertThat(result.content()).hasSize(1);
         assertThat(result.content().getFirst().getProductName()).isEqualTo("Camiseta Nike");
         assertThat(result.content().getFirst().getAvailableStock()).isEqualTo(3);
         // low-stock branch must query by threshold, never the unfiltered findAll
         verify(inventoryRepository, never()).findAll(any(Pageable.class));
+    }
+
+    @Test
+    void getInventoryOverview_withQuery_searchesByProductName() {
+        when(inventoryRepository.searchByProductName(eq("nike"), eq(5), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(inventory)));
+        when(productRepository.findAllById(any())).thenReturn(List.of(product));
+
+        PageResponseDTO<InventoryResponseDTO> result = inventoryService.getInventoryOverview("  nike  ", 5, 0, 20);
+
+        assertThat(result.content()).hasSize(1);
+        assertThat(result.content().getFirst().getProductName()).isEqualTo("Camiseta Nike");
+        // the query branch must not fall through to the threshold or findAll paths
+        verify(inventoryRepository, never()).findByAvailableStockLessThanEqual(anyInt(), any(Pageable.class));
+        verify(inventoryRepository, never()).findAll(any(Pageable.class));
+    }
+
+    @Test
+    void deleteInventory_deletesRecord_whenNothingReserved() {
+        inventory.setReservedStock(0);
+        when(inventoryRepository.findByProductId(productId)).thenReturn(Optional.of(inventory));
+
+        inventoryService.deleteInventory(productId);
+
+        verify(inventoryRepository).delete(inventory);
+    }
+
+    @Test
+    void deleteInventory_throwsIllegalState_whenStockIsReserved() {
+        when(inventoryRepository.findByProductId(productId)).thenReturn(Optional.of(inventory)); // 10 reserved
+
+        assertThatThrownBy(() -> inventoryService.deleteInventory(productId))
+                .isInstanceOf(IllegalStateException.class);
+
+        verify(inventoryRepository, never()).delete(any(Inventory.class));
     }
 
     @Test
