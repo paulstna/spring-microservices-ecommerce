@@ -155,7 +155,11 @@ Everything enters through the gateway, which:
 - **establishes who the caller is**, deriving the user id from the token's `sub` claim and
   overwriting anything the client sent under that header;
 - generates a correlation id when one is missing;
-- answers CORS preflights, so a browser front end can call the API.
+- answers CORS preflights, so a browser front end can call the API;
+- proxies the Keycloak Admin API under `/iam/**` for the back-office's user
+  administration. The route is gated to `ADMIN` at the gateway, and Keycloak checks the
+  caller again — the token must also carry the `realm-management` client roles, which only
+  the seeded admin user has.
 
 The services trust that user id header, which is only safe because the gateway is the only
 way in and it rewrites it unconditionally. That is the load-bearing assumption of the whole

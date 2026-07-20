@@ -8,8 +8,10 @@ distributed: a checkout that spans four services and has to undo itself when one
 says no, a database per service, asynchronous events, and enough observability to answer
 "why was that request slow?" without guessing.
 
-It runs on Docker Compose with one command. A React front end is planned; the backend is
-complete and is what this repository documents.
+It runs on Docker Compose with one command, and ships with **VOLTAJE**, a React
+storefront and admin back-office in [`frontend/`](frontend/README.md) that drives the
+whole API — catalog, checkout, order tracking, and an `/admin` panel with a sales
+dashboard and user management.
 
 ![Architecture overview](docs/architecture/architecture-overview.png)
 
@@ -61,6 +63,20 @@ folder to get a token.
 Rebuilding one service after a change, without restarting the rest:
 `make rebuild svc=services/order` (development stack).
 
+### Front end
+
+With either stack running:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173 and sign in as `paul` / `paul` (shopper) or `admin` / `admin`
+(shopper + back-office) — or register a new account. Details in the
+[frontend README](frontend/README.md).
+
 ## What it does
 
 A shopper browses a catalog, fills a cart and checks out. Checkout is the interesting part:
@@ -96,7 +112,8 @@ without the order service knowing it exists.
 ## Stack
 
 Java 21 · Spring Boot 4 · Spring Cloud 2025 · PostgreSQL · Kafka · Redis · Keycloak
-(OAuth2/OIDC) · Docker Compose · Jib · Grafana, Prometheus, Tempo, Loki, Alloy
+(OAuth2/OIDC) · Docker Compose · Jib · Grafana, Prometheus, Tempo, Loki, Alloy ·
+React 19 + Vite + TypeScript, TanStack Query, Tailwind CSS v4 + shadcn/ui
 
 ## Documentation
 
@@ -106,3 +123,4 @@ Java 21 · Spring Boot 4 · Spring Cloud 2025 · PostgreSQL · Kafka · Redis ·
 | [Decisions](docs/decisions.md) | Why it is built this way, and what it cost |
 | [Observability](docs/observability.md) | Following one slow request from a metric to its logs |
 | [Production considerations](docs/production.md) | Dev vs prod, and the known trade-offs |
+| [Frontend](frontend/README.md) | The React SPA: stack, auth flow, how to run it |

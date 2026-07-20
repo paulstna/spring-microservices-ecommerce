@@ -79,6 +79,12 @@ docker compose up -d keycloak-db keycloak
 
 Users are re-seeded from the file, so nothing is lost that was not already in git.
 
+**Demo catalog.** The inventory service seeds a demo catalog (19 hardware products, with
+reviews) on startup whenever the catalog is empty — in both stacks, so a fresh
+production-like stack is browsable immediately. Set `SEED_CATALOG=false` on the inventory
+container to start empty; because the seeder checks for existing products, it never touches
+a catalog that already has data.
+
 **Rebuilding one service.** `make rebuild svc=services/order`. A change to the config server's
 files needs only the config server rebuilt; a dependency change needs the affected service
 images.
