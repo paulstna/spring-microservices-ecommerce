@@ -23,10 +23,11 @@ public class InventoryController {
     @GetMapping
     public ResponseEntity<PageResponseDTO<InventoryResponseDTO>> getInventoryOverview(
             @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
+            @RequestParam(required = false) String q,
             @RequestParam(required = false) Integer lowStock,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok(inventoryService.getInventoryOverview(lowStock, page, size));
+        return ResponseEntity.ok(inventoryService.getInventoryOverview(q, lowStock, page, size));
     }
 
     @GetMapping("/{productId}")
@@ -53,6 +54,15 @@ public class InventoryController {
             @RequestBody @Valid InventoryRequestDTO inventoryRequest) {
         return ResponseEntity
                 .ok(inventoryService.addInventoryStock(productId, inventoryRequest));
+    }
+
+    // Admin back-office: remove a product's inventory record entirely.
+    @DeleteMapping("/{productId}")
+    public ResponseEntity<Void> deleteInventory(
+            @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
+            @PathVariable UUID productId) {
+        inventoryService.deleteInventory(productId);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/check")

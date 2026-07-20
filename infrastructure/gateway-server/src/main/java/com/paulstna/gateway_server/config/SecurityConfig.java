@@ -54,12 +54,19 @@ public class SecurityConfig {
                         .pathMatchers("/cart/**").authenticated()
                         // Admin order management (exact path: keeps POST /orders and /orders/** for users).
                         .pathMatchers(HttpMethod.GET, "/order/api/v1/orders").hasRole("ADMIN")
+                        // Admin order detail and store-wide dashboard stats.
+                        .pathMatchers(HttpMethod.GET, "/order/api/v1/orders/*/admin").hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.GET, "/order/api/v1/orders/stats").hasRole("ADMIN")
                         // Forcing an order's status is an operator tool, not a shopper action:
                         // it bypasses the saga. Gated like delivery's equivalent below.
                         .pathMatchers(HttpMethod.PATCH, "/order/api/v1/orders/*/status").hasRole("ADMIN")
                         .pathMatchers("/order/**").authenticated()
                         .pathMatchers("/notification/**").authenticated()
                         .pathMatchers("/user/**").authenticated()
+                        // Keycloak Admin API proxy for the user-management back-office.
+                        // Double gate: the gateway requires ADMIN here, and Keycloak itself
+                        // requires realm-management roles on the caller's token.
+                        .pathMatchers("/iam/**").hasRole("ADMIN")
 
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2

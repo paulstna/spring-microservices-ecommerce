@@ -1,5 +1,6 @@
 package com.paulstna.order.order.controller;
 
+import com.paulstna.order.order.dto.AdminOrderStatsDTO;
 import com.paulstna.order.order.dto.OrderAccountSummaryDTO;
 import com.paulstna.order.order.dto.OrderResponseDTO;
 import com.paulstna.order.order.dto.PageResponseDTO;
@@ -52,6 +53,22 @@ public class OrderController {
             @RequestParam(required = false) String sort) {
         return ResponseEntity.ok(orderService.getAllOrders(
                 status, userId, toStartOfDay(from), toStartOfNextDay(to), page, size, sort));
+    }
+
+    // Admin back-office: any order's detail (shipment included), no ownership
+    // check — the gateway restricts this route to the ADMIN role.
+    @GetMapping("/{orderId}/admin")
+    public ResponseEntity<OrderResponseDTO> getOrderByIdAdmin(
+            @RequestHeader("X-paulstna-Correlation-ID") String correlationId,
+            @PathVariable UUID orderId) {
+        return ResponseEntity.ok(orderService.getOrderByIdAdmin(orderId, correlationId));
+    }
+
+    // Admin back-office: store-wide sales metrics for the dashboard.
+    @GetMapping("/stats")
+    public ResponseEntity<AdminOrderStatsDTO> getAdminStats(
+            @RequestHeader("X-paulstna-Correlation-ID") String correlationId) {
+        return ResponseEntity.ok(orderService.getAdminStats());
     }
 
     @GetMapping("/{orderId}")

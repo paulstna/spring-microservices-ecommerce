@@ -1,5 +1,6 @@
 package com.paulstna.order.order.service;
 
+import com.paulstna.order.order.dto.AdminOrderStatsDTO;
 import com.paulstna.order.order.dto.OrderAccountSummaryDTO;
 import com.paulstna.order.order.dto.OrderResponseDTO;
 import com.paulstna.order.order.dto.PageResponseDTO;
@@ -15,6 +16,10 @@ public interface IOrderService {
     OrderResponseDTO placeOrder(PlaceOrderRequestDTO request, UUID userId);
 
     OrderResponseDTO getOrderById(UUID orderId, UUID userId, String correlationId);
+
+    OrderResponseDTO getOrderByIdAdmin(UUID orderId, String correlationId);
+
+    AdminOrderStatsDTO getAdminStats();
 
     PageResponseDTO<OrderResponseDTO> getOrderHistory(UUID userId, OrderStatus status,
                                                       Instant from, Instant to,

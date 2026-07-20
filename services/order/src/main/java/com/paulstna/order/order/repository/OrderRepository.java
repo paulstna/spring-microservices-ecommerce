@@ -54,6 +54,25 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             """)
     List<OrderStatusAggregate> summarizeByUser(@Param("userId") UUID userId);
 
+    // Store-wide per-status rollup for the admin dashboard.
+    @Query("""
+            SELECT o.status AS status, COUNT(o) AS count, SUM(o.totalAmount) AS total
+            FROM Order o GROUP BY o.status
+            """)
+    List<OrderStatusAggregate> summarizeAll();
+
+    // Best sellers across confirmed orders only: failed or cancelled orders never
+    // shipped, so they don't count as sales.
+    @Query("""
+            SELECT i.productId AS productId, MAX(i.productName) AS productName,
+                   SUM(i.quantity) AS unitsSold, SUM(i.subtotal) AS revenue
+            FROM Order o JOIN o.items i
+            WHERE o.status = com.paulstna.order.order.model.OrderStatus.CONFIRMED
+            GROUP BY i.productId
+            ORDER BY SUM(i.quantity) DESC
+            """)
+    List<TopProductAggregate> findTopProducts(Pageable pageable);
+
     @Query("SELECT MAX(o.createdAt) FROM Order o WHERE o.userId = :userId")
     Instant findLastOrderAt(@Param("userId") UUID userId);
 

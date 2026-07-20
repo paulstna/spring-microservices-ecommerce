@@ -2,6 +2,7 @@ package com.paulstna.order.order.service;
 
 import com.paulstna.order.common.exception.ResourceNotFoundException;
 import com.paulstna.order.order.constants.MessageConstants;
+import com.paulstna.order.order.dto.AdminOrderStatsDTO;
 import com.paulstna.order.order.dto.OrderAccountSummaryDTO;
 import com.paulstna.order.order.dto.OrderResponseDTO;
 import com.paulstna.order.order.dto.PageResponseDTO;
@@ -13,6 +14,7 @@ import com.paulstna.order.order.model.OrderFailureReason;
 import com.paulstna.order.order.model.OrderStatus;
 import com.paulstna.order.order.repository.OrderRepository;
 import com.paulstna.order.order.repository.OrderStatusAggregate;
+import com.paulstna.order.order.repository.TopProductAggregate;
 import com.paulstna.order.saga.client.DeliveryClient;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
@@ -73,6 +75,45 @@ public class OrderServiceImpl implements IOrderService {
             response.setShipmentInfo(fetchShipmentInfo(order.getId(), correlationId));
             return response;
         });
+    }
+
+    /**
+     * Admin view of any order, shipment included. No ownership check: the
+     * gateway only routes this to callers with the ADMIN role.
+     */
+    @Transactional
+    @Override
+    public OrderResponseDTO getOrderByIdAdmin(UUID orderId, String correlationId) {
+        Order order = getOrderByIdOrThrow(orderId);
+        OrderResponseDTO response = OrderMapper.toOrderResponse(order);
+        response.setShipmentInfo(fetchShipmentInfo(orderId, correlationId));
+        return response;
+    }
+
+    @Override
+    public AdminOrderStatsDTO getAdminStats() {
+        Map<OrderStatus, Long> ordersByStatus = new EnumMap<>(OrderStatus.class);
+        for (OrderStatus status : OrderStatus.values()) {
+            ordersByStatus.put(status, 0L);
+        }
+
+        long totalOrders = 0;
+        BigDecimal totalRevenue = BigDecimal.ZERO;
+        for (OrderStatusAggregate row : orderRepository.summarizeAll()) {
+            ordersByStatus.put(row.getStatus(), row.getCount());
+            totalOrders += row.getCount();
+            if (row.getStatus() == OrderStatus.CONFIRMED && row.getTotal() != null) {
+                totalRevenue = row.getTotal();
+            }
+        }
+
+        List<AdminOrderStatsDTO.TopProductDTO> topProducts = orderRepository
+                .findTopProducts(PageRequest.of(0, 5)).stream()
+                .map(p -> new AdminOrderStatsDTO.TopProductDTO(
+                        p.getProductId(), p.getProductName(), p.getUnitsSold(), p.getRevenue()))
+                .toList();
+
+        return new AdminOrderStatsDTO(totalOrders, totalRevenue, ordersByStatus, topProducts);
     }
 
     @Override

@@ -5,6 +5,11 @@ info:
     version: "1.0.0"
     developer: "paulstna"
 
+# Demo catalog seeding on startup (idempotent: only when the catalog is empty).
+# Applies to every profile; disable per environment with SEED_CATALOG=false.
+app:
+  seed-catalog: ${SEED_CATALOG:true}
+
 eureka:
   instance:
     preferIpAddress: true

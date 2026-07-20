@@ -1,6 +1,8 @@
 {
   "realm": "ecommerce",
   "enabled": true,
+  "registrationAllowed": true,
+  "defaultRoles": ["USER"],
   "roles": {
     "realm": [
       {
@@ -81,7 +83,15 @@
       "realmRoles": [
         "USER",
         "ADMIN"
-      ]
+      ],
+      "clientRoles": {
+        "realm-management": [
+          "view-realm",
+          "view-users",
+          "query-users",
+          "manage-users"
+        ]
+      }
     }
   ]
 }

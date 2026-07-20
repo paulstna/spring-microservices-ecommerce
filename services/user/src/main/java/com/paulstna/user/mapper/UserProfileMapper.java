@@ -16,6 +16,7 @@ public class UserProfileMapper {
                 .lastName(user.getLastName())
                 .email(user.getEmail())
                 .phoneNumber(user.getPhoneNumber())
+                .birthdate(user.getBirthDate())
                 .profileImageUrl(user.getProfileImageUrl())
                 .build();
     }

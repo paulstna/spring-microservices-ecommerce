@@ -51,11 +51,14 @@ public class ReviewServiceImpl implements IReviewService {
         if (reviewRepository.existsByProductIdAndUserId(productId, userId)) {
             throw new ResourceAlreadyExistsException("You have already reviewed this product");
         }
+        if (!verifyPurchase(userId, productId, correlationId)) {
+            throw new ForbiddenOperationException("Only customers who purchased this product can review it");
+        }
 
         Review review = Review.builder()
                 .productId(productId)
                 .userId(userId)
-                .verifiedPurchase(verifyPurchase(userId, productId, correlationId))
+                .verifiedPurchase(true)
                 .build();
         ReviewMapper.applyContent(request, review);
         Review saved = reviewRepository.save(review);
@@ -134,7 +137,8 @@ public class ReviewServiceImpl implements IReviewService {
         try {
             return orderClient.verifyPurchase(correlationId, userId, productId).verified();
         } catch (Exception ex) {
-            // The badge is a nice-to-have: never block a review because order is down.
+            // Purchase is now a hard requirement to review, so fail closed: if order
+            // is down we cannot prove the purchase and the review is rejected.
             log.warn("Could not verify purchase for user {} product {}: {}",
                     userId, productId, ex.getMessage());
             return false;

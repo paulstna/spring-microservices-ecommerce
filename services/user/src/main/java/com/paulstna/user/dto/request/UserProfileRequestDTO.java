@@ -22,8 +22,10 @@ public class UserProfileRequestDTO {
     private String firstName;
     @Size(max = 100)
     private String lastName;
+    @NotBlank
     @Pattern(regexp = "\\+?[1-9]\\d{7,14}")
     private String phoneNumber;
+    @NotNull
     @Past
     private LocalDate birthdate;
 }

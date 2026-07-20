@@ -47,12 +47,14 @@ public class InventoryServiceImpl implements IinventoryService {
     }
 
     @Override
-    public PageResponseDTO<InventoryResponseDTO> getInventoryOverview(Integer lowStock, int page, int size) {
+    public PageResponseDTO<InventoryResponseDTO> getInventoryOverview(String q, Integer lowStock, int page, int size) {
         int clamped = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         Pageable pageable = PageRequest.of(Math.max(page, 0), clamped, Sort.by("availableStock").ascending());
-        Page<Inventory> inventories = lowStock != null
-                ? inventoryRepository.findByAvailableStockLessThanEqual(lowStock, pageable)
-                : inventoryRepository.findAll(pageable);
+        Page<Inventory> inventories = q != null && !q.isBlank()
+                ? inventoryRepository.searchByProductName(q.trim(), lowStock, pageable)
+                : lowStock != null
+                        ? inventoryRepository.findByAvailableStockLessThanEqual(lowStock, pageable)
+                        : inventoryRepository.findAll(pageable);
 
         // Resolve product names for the page in a single query (avoids N+1).
         Map<UUID, String> names = productRepository.findAllById(
@@ -67,6 +69,19 @@ public class InventoryServiceImpl implements IinventoryService {
         Product product = productService.getProductByIdOrThrow(inventoryRequest.getProductId());
         Inventory inventory = InventoryMapper.toEntity(inventoryRequest, new Inventory());
         return InventoryMapper.toInventoryResponse(inventoryRepository.save(inventory), product);
+    }
+
+    @Transactional
+    @Override
+    public void deleteInventory(UUID productId) {
+        Inventory inventory = getInventoryByProductIdOrThrow(productId);
+        // Reserved stock belongs to in-flight orders; deleting the record now
+        // would orphan those reservations.
+        if (inventory.getReservedStock() != null && inventory.getReservedStock() > 0) {
+            throw new IllegalStateException(
+                    "Cannot delete inventory with " + inventory.getReservedStock() + " reserved units");
+        }
+        inventoryRepository.delete(inventory);
     }
 
     @Override

@@ -10,11 +10,13 @@ import java.util.UUID;
 public interface IinventoryService {
     InventoryResponseDTO getStockByProductId(UUID productId);
 
-    PageResponseDTO<InventoryResponseDTO> getInventoryOverview(Integer lowStock, int page, int size);
+    PageResponseDTO<InventoryResponseDTO> getInventoryOverview(String q, Integer lowStock, int page, int size);
 
     InventoryResponseDTO createInventory(InventoryRequestDTO inventoryRequest);
 
     InventoryResponseDTO addInventoryStock(UUID productId, InventoryRequestDTO inventoryRequest);
+
+    void deleteInventory(UUID productId);
 
     InventoryResponseDTO checkStock(StockReservationDTO stockReservation);
 

@@ -50,6 +50,25 @@ spring:
               filters:
                 - StripPrefix=1
 
+            # Keycloak Admin API proxy for the admin user-management screens.
+            # SecurityConfig gates /iam/** to ADMIN; Keycloak additionally checks the
+            # caller's realm-management roles. The Host header is rewritten to the
+            # public Keycloak origin so the issuer Keycloak derives from the request
+            # matches the token's `iss` (http://localhost:8090/realms/ecommerce).
+            - id: iam
+              uri: http://keycloak:8080
+              predicates:
+                - Path=/iam/**
+              filters:
+                - RewritePath=/iam/(?<segment>.*), /admin/realms/ecommerce/$\{segment}
+                - SetRequestHostHeader=localhost:8090
+                # CORS is the gateway's job. If the browser's Origin reaches Keycloak,
+                # its admin API adds its own Access-Control-Allow-Origin (the SPA client
+                # has webOrigins) on top of the gateway's -> duplicated header -> the
+                # browser rejects the response. Strip Origin and dedupe defensively.
+                - RemoveRequestHeader=Origin
+                - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_FIRST
+
   security:
     oauth2:
       resourceserver:
