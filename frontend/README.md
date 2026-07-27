@@ -4,6 +4,49 @@ React SPA for the spring-microservices-ecommerce backend: a gaming-hardware stor
 
 User administration talks to the Keycloak Admin API through the gateway's `/iam/**` proxy route: the gateway requires the `ADMIN` role and Keycloak additionally checks the caller's `realm-management` client roles (granted to the seed `admin` user in the realm export).
 
+## Screens
+
+Captured against the dev stack with its seeded catalog. Spanish is the default; the `ES / EN`
+switch in the header changes copy, currency and date formatting.
+
+### Storefront
+
+| | |
+|---|---|
+| [![Home](../docs/img/store-home.png)](../docs/img/store-home.png) | [![Catalog](../docs/img/store-catalog.png)](../docs/img/store-catalog.png) |
+| Home — hero, categories with counts, featured products. | Catalog — faceted filters with counts, sorting, and pagination, all in the URL. |
+| [![Product](../docs/img/store-product.png)](../docs/img/store-product.png) | [![Reviews](../docs/img/store-product-reviews.png)](../docs/img/store-product-reviews.png) |
+| Product — gallery, compare-at price, specs. | Reviews — rating distribution, and a *verified purchase* badge the backend refuses to hand out otherwise. |
+| [![Cart](../docs/img/store-cart.png)](../docs/img/store-cart.png) | [![Checkout](../docs/img/store-checkout.png)](../docs/img/store-checkout.png) |
+| Cart — quantity changes are optimistic, rolled back if the API disagrees. | Checkout — address, payment, review; the saga runs on submit. |
+| [![My orders](../docs/img/store-orders.png)](../docs/img/store-orders.png) | [![Order tracking](../docs/img/store-order-tracking.png)](../docs/img/store-order-tracking.png) |
+| My orders — confirmed and rolled-back checkouts side by side. | An order that shipped — the saga's states as a timeline, plus the tracking number. |
+| [![Notifications](../docs/img/store-notifications.png)](../docs/img/store-notifications.png) | [![Account summary](../docs/img/store-account-summary.png)](../docs/img/store-account-summary.png) |
+| Notifications — the async half: Kafka events the notification service turned into an inbox. Titles are localized; the message bodies are written by that service and are not. | Account — what this shopper has actually spent. |
+
+A checkout the saga rolled back. The order service returns `FAILED` with a `failureReason`,
+and that is what picks the message — declined payment here, but out of stock and
+undeliverable address get their own:
+
+[![A failed checkout](../docs/img/store-checkout-failed.png)](../docs/img/store-checkout-failed.png)
+
+### Back-office (`/admin`, `ADMIN` role)
+
+| | |
+|---|---|
+| [![Dashboard](../docs/img/admin-dashboard.png)](../docs/img/admin-dashboard.png) | [![Orders](../docs/img/admin-orders.png)](../docs/img/admin-orders.png) |
+| Sales, order outcomes, best sellers. | Every order in the store, filterable by status, user and date. |
+| [![Products](../docs/img/admin-products.png)](../docs/img/admin-products.png) | [![Inventory](../docs/img/admin-inventory.png)](../docs/img/admin-inventory.png) |
+| Catalog CRUD, including deactivating a product without deleting it. | Stock, sorted scarcest first. The badge is derived from what is left, not from the API's `stockStatus` — see below. |
+| [![Users](../docs/img/admin-users.png)](../docs/img/admin-users.png) | |
+| Users, roles and enablement — proxied to the Keycloak Admin API through the gateway. | |
+
+> **On `stockStatus`.** `InventoryResponseDTO` carries a `stockStatus`, but only
+> `POST /inventory/check` ever sets it: it answers *"is there enough for this reservation?"*,
+> which a row on its own cannot. The overview leaves it `null`, so the inventory table shows
+> an availability badge computed from `availableStock` against the same threshold the
+> low-stock filter uses.
+
 ## Stack
 
 - Vite + React 19 + TypeScript (strict), React Router v7

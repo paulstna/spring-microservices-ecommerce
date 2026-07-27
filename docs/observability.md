@@ -23,15 +23,30 @@ crosses four services and Kafka.
 **1. Start with a symptom.** Grafana → Dashboards → *Microservices Overview*. Request rate,
 error ratio, p95 and JVM heap, per service.
 
+[![Microservices Overview dashboard](img/grafana-overview.png)](img/grafana-overview.png)
+
+The dip in *Services up* is real: one service was stopped mid-load to see what the dashboard
+does about it. Everything else is a few hundred checkouts driven through the gateway.
+
 **2. Jump from the metric to the request.** On the p95 panel, the diamonds are exemplars.
 Each carries the trace id of a real request in that bucket. Click one → **Query with Tempo**
 → the trace of that exact request opens.
 
+[![A checkout trace in Tempo](img/tempo-checkout-trace.png)](img/tempo-checkout-trace.png)
+
 That link is the whole point. Not "p95 rose at 14:03", but "p95 rose *because of this
-request*, and here is what it did, span by span."
+request*, and here is what it did, span by span." The five saga steps are all there —
+`reserve`, `authorize`, `capture`, `deliveries`, `confirm` — and then `order-confirmed send`
+hands over to a span in the notification service, on the far side of Kafka.
 
 **3. Jump from the request to its logs.** Inside the trace, open a span → **Logs for this
 span** → Loki, filtered to that service and time window.
+
+[![Saga logs in Loki](img/loki-saga-logs.png)](img/loki-saga-logs.png)
+
+Every line carries `[service,traceId,spanId]`, so the same id that opened the trace also
+picks out the log lines that request wrote — here, three sagas ending in three different
+compensations.
 
 **4. Or go the other way.** Explore → Loki → `{service="order"}`. Expand any line with a
 `[order,<traceId>,<spanId>]` prefix; the **TraceID** field has a button that opens the trace

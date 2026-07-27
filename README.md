@@ -15,6 +15,18 @@ dashboard and user management.
 
 ![Architecture overview](docs/architecture/architecture-overview.png)
 
+## What it looks like
+
+| | |
+|---|---|
+| [![Storefront](docs/img/store-home.png)](docs/img/store-home.png) | [![Back-office dashboard](docs/img/admin-dashboard.png)](docs/img/admin-dashboard.png) |
+| **VOLTAJE**, the storefront — catalog, cart, and a checkout that runs the saga while you wait. | The `/admin` back-office — sales, stock, and every order the store has taken. |
+| [![Grafana dashboard](docs/img/grafana-overview.png)](docs/img/grafana-overview.png) | [![Checkout trace in Tempo](docs/img/tempo-checkout-trace.png)](docs/img/tempo-checkout-trace.png) |
+| Rate, errors, latency and heap per service. The diamonds on the p95 panel are exemplars. | Clicking one opens that exact request: the whole checkout span by span, Kafka hop included. |
+
+More of the app in the [frontend README](frontend/README.md); more of the telemetry in
+[the observability tour](docs/observability.md).
+
 ## Run it
 
 There are two stacks. They publish the same ports, so **only one runs at a time**.
@@ -90,6 +102,12 @@ The diagram shows the steps that can fail and be compensated; the full five-step
 compensates the steps that already succeeded: a declined payment releases the reserved
 stock, and a shipment that cannot be created refunds the charge. The outcome is published to Kafka, and the notification service reacts to it
 without the order service knowing it exists.
+
+That is not a claim you have to take on trust — it is one trace. Here a shipment could not
+be created, so the saga refunds the payment, releases the stock and publishes the failure,
+and the notification service picks it up on the other side of the broker:
+
+[![A compensated checkout, span by span](docs/img/tempo-compensated-trace.png)](docs/img/tempo-compensated-trace.png)
 
 ## What it demonstrates
 

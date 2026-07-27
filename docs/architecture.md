@@ -4,6 +4,10 @@ Ten Spring Boot 4 services on Spring Cloud 2025, each its own Maven project with
 lifecycle. There is no aggregator POM on purpose: a module you can only build from the root
 is not independently deployable, whatever the diagram says.
 
+In front of them is one more deployable that is not a Spring service at all: **VOLTAJE**, a
+React SPA that talks to the same public API as everything else. It gets its own section
+[below](#the-browser-client).
+
 ![Architecture overview](architecture/architecture-overview.png)
 
 ## The services
@@ -36,6 +40,11 @@ Only five services are reachable from outside — `order`, `inventory`, `cart`, 
 `notification`. `payment` and `delivery` have no gateway route: they exist to be called by
 the saga. The one exception is the shipment status update, which an operator needs, and it
 is routed and gated to `ADMIN`.
+
+They find each other through Eureka rather than hard-coded hosts, which is what lets the
+gateway route by service name and the saga's Feign clients load-balance:
+
+[![The Eureka registry with every service registered](img/eureka-registry.png)](img/eureka-registry.png)
 
 ### Who calls whom
 
@@ -109,6 +118,12 @@ Compensating calls are retried with exponential backoff, because a compensation 
 leaves the system genuinely inconsistent — reserved stock nobody owns, or a charge with no
 order. Retrying is the difference between a transient blip and a support ticket.
 
+A compensated checkout, as it actually appears in Tempo — the forward path up to
+`deliveries`, then `payments/refund` and `inventory/release` on the way back out, then the
+failure published to Kafka and consumed by `notification`:
+
+[![A compensated checkout, span by span](img/tempo-compensated-trace.png)](img/tempo-compensated-trace.png)
+
 ## Events
 
 Three topics, all keyed by order id:
@@ -165,6 +180,85 @@ The services trust that user id header, which is only safe because the gateway i
 way in and it rewrites it unconditionally. That is the load-bearing assumption of the whole
 authorization model, and it used to be false: see
 [decisions](decisions.md#identity-comes-from-the-token-not-the-caller).
+
+Being the only door in also means it is the only place to read the API from. Every service's
+OpenAPI document is aggregated behind `http://localhost:8080/swagger-ui.html`, picked from
+the dropdown:
+
+[![Swagger UI at the gateway, showing the order service](img/swagger-gateway.png)](img/swagger-gateway.png)
+
+## The browser client
+
+[`frontend/`](../frontend/README.md) is a React SPA — Vite, TypeScript, TanStack Query for
+every piece of server state. It has no server of its own: it is static assets plus the
+gateway. No BFF, no SSR, no session cookie, no API routes of its own to keep in sync. The
+whole client is one bundle with the back-office split out, so a shopper never downloads
+`/admin`.
+
+That means the browser is a first-class API client, and everything the API assumes about
+callers has to be true of it too.
+
+### Logging in
+
+Authentication does **not** go through the gateway. The SPA talks to Keycloak directly and
+to the gateway with what Keycloak gave it:
+
+1. The user hits a protected route. The SPA redirects to Keycloak's authorization endpoint
+   with `response_type=code`, `client_id=ecommerce-app` and a PKCE challenge
+   (`code_challenge_method=S256`).
+2. Keycloak authenticates the user and redirects back to `/auth/callback` with a code.
+3. The SPA exchanges the code — plus the verifier that never left the browser — for an
+   access token and a refresh token.
+4. Every API call carries `Authorization: Bearer <access token>`. The gateway validates it
+   against Keycloak's JWKS.
+
+PKCE is not decoration here. The client is public — there is no secret to put in a bundle
+anyone can read — so the code alone must not be enough to redeem a token. The verifier is
+what makes an intercepted redirect useless. The client that supports the password grant is a
+*different* one, used only by Postman and scripts: see
+[decisions](decisions.md#two-keycloak-clients).
+
+Access tokens last five minutes — the realm does not override Keycloak's default. Renewal is
+belt and braces: `src/auth/user-manager.ts` refreshes a token that is within ten seconds of
+expiring before a call goes out, and `src/lib/api-client.ts` renews once and retries if a
+call comes back 401 anyway. Either way a token expiring mid-session costs a round trip, not
+a logout.
+
+### What it deliberately does not do
+
+- **It never sends a user id.** Not in a header, not in a path, not in a body. The gateway
+  derives identity from the token's `sub` and overwrites anything else. Every user-owned
+  route is `/me`. That is the whole
+  [identity decision](decisions.md#identity-comes-from-the-token-not-the-caller) seen from
+  the client side.
+- **Its role checks are cosmetic, on purpose.** `RequireAdmin` reads `realm_access.roles` and
+  hides `/admin` from a shopper, which is a UX affordance — anyone can edit their own
+  JavaScript. The enforcement is the gateway's `hasRole("ADMIN")`, and it is the only one
+  that counts.
+- **It does not poll a checkout.** `POST /orders` runs the saga and returns the terminal
+  state, so the result page renders `CONFIRMED` or the `failureReason` from the same
+  response. Notifications, which *are* asynchronous, are the thing that polls.
+
+### The first login
+
+A brand-new Keycloak user has no local profile, so `GET /user/api/v1/profiles/me` answers
+404. That is the expected path, not a failure: the SPA reads it as "no profile yet" and
+routes to a form that creates one. Worth knowing before you go hunting for a bug in the logs.
+
+### Environment
+
+Four variables, all pointing at things that already exist:
+
+| Variable | Default |
+|---|---|
+| `VITE_API_URL` | `http://localhost:8080` — the gateway, the only backend it knows |
+| `VITE_KEYCLOAK_URL` | `http://localhost:8090` |
+| `VITE_KEYCLOAK_REALM` | `ecommerce` |
+| `VITE_KEYCLOAK_CLIENT_ID` | `ecommerce-app` |
+
+The dev server's port is not arbitrary: `http://localhost:5173` is what the gateway's
+`CORS_ALLOWED_ORIGINS` allows and what the Keycloak client accepts as a redirect URI. Serve
+it somewhere else and both have to be told.
 
 ## Configuration
 
