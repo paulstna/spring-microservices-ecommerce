@@ -3,6 +3,14 @@ import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import type { DeliveryStatus, OrderStatus, StockStatus } from '@/types/enums'
 
+export type Availability = 'IN_STOCK' | 'LOW' | 'OUT'
+
+/** Where a stock row sits against the low-stock threshold the back-office filters by. */
+export function availabilityOf(availableStock: number, lowStockThreshold: number): Availability {
+  if (availableStock <= 0) return 'OUT'
+  return availableStock <= lowStockThreshold ? 'LOW' : 'IN_STOCK'
+}
+
 type Tone = 'ok' | 'warn' | 'bad' | 'neutral' | 'info'
 
 const toneClasses: Record<Tone, string> = {
@@ -41,8 +49,16 @@ const stockTones: Record<StockStatus, Tone> = {
   INSUFFICIENT: 'bad',
 }
 
+// Not a backend enum: how much of a stock row is left to sell. `StockStatus`
+// answers "is there enough for this reservation", which a row on its own cannot.
+const availabilityTones: Record<Availability, Tone> = {
+  IN_STOCK: 'ok',
+  LOW: 'warn',
+  OUT: 'bad',
+}
+
 interface StatusBadgeProps {
-  kind: 'order' | 'delivery' | 'stock'
+  kind: 'order' | 'delivery' | 'stock' | 'availability'
   value: string
   className?: string
 }
@@ -54,7 +70,9 @@ export function StatusBadge({ kind, value, className }: StatusBadgeProps) {
       ? (orderTones[value as OrderStatus] ?? 'neutral')
       : kind === 'delivery'
         ? (deliveryTones[value as DeliveryStatus] ?? 'neutral')
-        : (stockTones[value as StockStatus] ?? 'neutral')
+        : kind === 'availability'
+          ? (availabilityTones[value as Availability] ?? 'neutral')
+          : (stockTones[value as StockStatus] ?? 'neutral')
   return (
     <Badge variant="outline" className={cn('font-mono text-[11px] uppercase tracking-wide', toneClasses[tone], className)}>
       {t(`status.${kind}.${value}`, { defaultValue: value })}

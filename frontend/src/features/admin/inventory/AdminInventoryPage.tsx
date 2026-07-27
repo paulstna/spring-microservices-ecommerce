@@ -12,7 +12,7 @@ import { useAdminProducts } from '@/api/products'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { PaginationControls } from '@/components/shared/PaginationControls'
-import { StatusBadge } from '@/components/shared/StatusBadge'
+import { StatusBadge, availabilityOf } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -304,7 +304,10 @@ export function AdminInventoryPage() {
                       </span>
                     </TableCell>
                     <TableCell className="text-center">
-                      <StatusBadge kind="stock" value={item.stockStatus} />
+                      <StatusBadge
+                        kind="availability"
+                        value={availabilityOf(item.availableStock, LOW_STOCK_THRESHOLD)}
+                      />
                     </TableCell>
                     <TableCell className="text-right font-mono">{item.totalStock}</TableCell>
                     <TableCell className="text-right font-mono text-muted-foreground">

@@ -5,7 +5,9 @@ export interface InventoryItem {
   inventoryId: string
   productId: string
   productName: string | null
-  stockStatus: StockStatus
+  /** Only `POST /inventory/check` fills this in — it answers "enough for this
+   *  reservation?", so every other endpoint leaves it null. */
+  stockStatus: StockStatus | null
   totalStock: number
   reservedStock: number
   availableStock: number
