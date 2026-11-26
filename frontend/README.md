@@ -14,7 +14,7 @@ switch in the header changes copy, currency and date formatting.
 | | |
 |---|---|
 | [![Home](../docs/img/store-home.png)](../docs/img/store-home.png) | [![Catalog](../docs/img/store-catalog.png)](../docs/img/store-catalog.png) |
-| Home — hero, categories with counts, featured products. | Catalog — faceted filters with counts, sorting, and pagination, all in the URL. |
+| Home — the deepest real discount as a spotlight, featured products, categories with counts. | Catalog — faceted filters with counts, sorting, and pagination, all in the URL. |
 | [![Product](../docs/img/store-product.png)](../docs/img/store-product.png) | [![Reviews](../docs/img/store-product-reviews.png)](../docs/img/store-product-reviews.png) |
 | Product — gallery, compare-at price, specs. | Reviews — rating distribution, and a *verified purchase* badge the backend refuses to hand out otherwise. |
 | [![Cart](../docs/img/store-cart.png)](../docs/img/store-cart.png) | [![Checkout](../docs/img/store-checkout.png)](../docs/img/store-checkout.png) |
@@ -35,7 +35,7 @@ undeliverable address get their own:
 | | |
 |---|---|
 | [![Dashboard](../docs/img/admin-dashboard.png)](../docs/img/admin-dashboard.png) | [![Orders](../docs/img/admin-orders.png)](../docs/img/admin-orders.png) |
-| Sales, order outcomes, best sellers. | Every order in the store, filterable by status, user and date. |
+| What needs attention first (failed orders, pending orders, low stock), then sales, order outcomes and best sellers. | Every order in the store, filterable by status, user and date. |
 | [![Products](../docs/img/admin-products.png)](../docs/img/admin-products.png) | [![Inventory](../docs/img/admin-inventory.png)](../docs/img/admin-inventory.png) |
 | Catalog CRUD, including deactivating a product without deleting it. | Stock, sorted scarcest first. The badge is derived from what is left, not from the API's `stockStatus` — see below. |
 | [![Users](../docs/img/admin-users.png)](../docs/img/admin-users.png) | |
@@ -52,7 +52,7 @@ undeliverable address get their own:
 - Vite + React 19 + TypeScript (strict), React Router v7
 - TanStack Query v5 for all server state (per-domain hooks in `src/api/`)
 - Keycloak OIDC via `react-oidc-context` + `oidc-client-ts` — Authorization Code + PKCE, silent renew with the refresh token
-- Tailwind CSS v4 + shadcn/ui, custom dark-only theme (Chakra Petch / Inter / JetBrains Mono)
+- Tailwind CSS v4 + shadcn/ui, light and dark theme with a toggle (Inter; JetBrains Mono only for codes such as order IDs and SKUs). Design system in [`DESIGN.md`](../DESIGN.md), product context in [`PRODUCT.md`](../PRODUCT.md)
 - react-hook-form + zod (validation mirrors the backend DTO constraints)
 - react-i18next — Spanish (default) and English
 

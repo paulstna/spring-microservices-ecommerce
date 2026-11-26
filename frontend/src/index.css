@@ -1,19 +1,16 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource/chakra-petch/500.css";
-@import "@fontsource/chakra-petch/600.css";
-@import "@fontsource/chakra-petch/700.css";
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/jetbrains-mono";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-sans: 'Inter Variable', system-ui, sans-serif;
-    --font-display: 'Chakra Petch', 'Inter Variable', sans-serif;
+    --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-heading: var(--font-sans);
+    /* codes only: order ids, SKUs, tracking numbers */
     --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
-    --font-heading: var(--font-display);
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -45,10 +42,15 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
-    /* Semantic commerce tokens: deal/price = amber, info/data = cyan, ok = emerald */
-    --color-deal: var(--deal);
-    --color-info: var(--info);
+    /* VOLTAJE: one brand yellow, plus state colours that only ever mean state */
+    --color-brand: var(--brand);
+    --color-brand-foreground: var(--brand-foreground);
     --color-ok: var(--ok);
+    --color-info: var(--info);
+    --color-warn: var(--warn);
+    --color-star: var(--star);
+    --color-on-state: var(--on-state);
+    --color-deal: var(--warn);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -59,62 +61,124 @@
 }
 
 /*
- * VOLTAJE — dark-only theme. Deep blue-charcoal surfaces (never pure black),
- * three functional accents: violet = action, amber = commerce value (prices,
- * deals, stars), cyan = data/info + focus. Radius stays small; the chamfer
- * clip is the signature shape.
+ * VOLTAJE: a light, professional store. Cool white surfaces on a faint grey
+ * ground, near-black ink for text and primary actions, hairline borders
+ * instead of shadows. The brand yellow is reserved for the bolt mark, the cart
+ * count, discount tags and the order charge line; green, blue, amber and red
+ * only ever carry state.
  */
 :root {
+    color-scheme: light;
+    --background: oklch(0.975 0.003 260);
+    --foreground: oklch(0.2 0.008 260);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.2 0.008 260);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.2 0.008 260);
+    --primary: oklch(0.2 0.008 260);
+    --primary-foreground: oklch(0.99 0 0);
+    --secondary: oklch(0.955 0.004 260);
+    --secondary-foreground: oklch(0.2 0.008 260);
+    --muted: oklch(0.955 0.004 260);
+    --muted-foreground: oklch(0.47 0.014 260);
+    --accent: oklch(0.955 0.004 260);
+    --accent-foreground: oklch(0.2 0.008 260);
+    --destructive: oklch(0.53 0.19 27);
+    --border: oklch(0.885 0.008 260);
+    --input: oklch(0.82 0.009 260);
+    --ring: oklch(0.52 0.18 258);
+    --brand: oklch(0.88 0.17 95);
+    --brand-foreground: oklch(0.2 0.008 260);
+    --ok: oklch(0.52 0.13 152);
+    --info: oklch(0.52 0.18 258);
+    --warn: oklch(0.55 0.13 60);
+    --star: oklch(0.78 0.16 75);
+    --chart-1: oklch(0.2 0.008 260);
+    --chart-2: oklch(0.52 0.18 258);
+    --chart-3: oklch(0.52 0.13 152);
+    --chart-4: oklch(0.55 0.13 60);
+    --chart-5: oklch(0.53 0.19 27);
+    --radius: 0.5rem;
+    --sidebar: oklch(0.2 0.008 260);
+    --sidebar-foreground: oklch(0.93 0.004 260);
+    --sidebar-primary: oklch(0.88 0.17 95);
+    --sidebar-primary-foreground: oklch(0.2 0.008 260);
+    --sidebar-accent: oklch(0.27 0.01 260);
+    --sidebar-accent-foreground: oklch(0.99 0 0);
+    --sidebar-border: oklch(0.3 0.01 260);
+    --sidebar-ring: oklch(0.88 0.17 95);
+    /* text on a filled state colour (failed step, destructive button, "new" tag) */
+    --on-state: oklch(0.99 0 0);
+}
+
+/*
+ * Dark theme: for evening browsing. Same system turned over: a cool near-black
+ * ground, slightly raised panels, light ink for text and primary actions. The
+ * brand yellow keeps its four jobs; state colours are lifted so they still read
+ * as text on the dark ground, and text on a filled state colour turns dark.
+ */
+.dark {
     color-scheme: dark;
-    --background: oklch(0.16 0.015 262);
-    --foreground: oklch(0.94 0.012 275);
-    --card: oklch(0.195 0.018 262);
-    --card-foreground: oklch(0.94 0.012 275);
-    --popover: oklch(0.215 0.02 262);
-    --popover-foreground: oklch(0.94 0.012 275);
-    --primary: oklch(0.585 0.213 285);
-    --primary-foreground: oklch(0.97 0.01 285);
-    --secondary: oklch(0.24 0.02 262);
-    --secondary-foreground: oklch(0.94 0.012 275);
-    --muted: oklch(0.24 0.02 262);
-    --muted-foreground: oklch(0.68 0.022 262);
-    --accent: oklch(0.26 0.025 270);
-    --accent-foreground: oklch(0.94 0.012 275);
-    --destructive: oklch(0.63 0.21 25);
-    --border: oklch(0.92 0.02 262 / 12%);
-    --input: oklch(0.92 0.02 262 / 16%);
-    --ring: oklch(0.78 0.13 220);
-    --deal: oklch(0.82 0.16 80);
-    --info: oklch(0.78 0.13 220);
-    --ok: oklch(0.76 0.16 160);
-    --chart-1: oklch(0.585 0.213 285);
-    --chart-2: oklch(0.78 0.13 220);
-    --chart-3: oklch(0.82 0.16 80);
-    --chart-4: oklch(0.76 0.16 160);
-    --chart-5: oklch(0.63 0.21 25);
-    --radius: 0.375rem;
-    --sidebar: oklch(0.18 0.017 262);
-    --sidebar-foreground: oklch(0.94 0.012 275);
-    --sidebar-primary: oklch(0.585 0.213 285);
-    --sidebar-primary-foreground: oklch(0.97 0.01 285);
-    --sidebar-accent: oklch(0.26 0.025 270);
-    --sidebar-accent-foreground: oklch(0.94 0.012 275);
-    --sidebar-border: oklch(0.92 0.02 262 / 12%);
-    --sidebar-ring: oklch(0.78 0.13 220);
+    --background: oklch(0.165 0.006 260);
+    --foreground: oklch(0.95 0.004 260);
+    --card: oklch(0.205 0.007 260);
+    --card-foreground: oklch(0.95 0.004 260);
+    --popover: oklch(0.225 0.008 260);
+    --popover-foreground: oklch(0.95 0.004 260);
+    --primary: oklch(0.95 0.004 260);
+    --primary-foreground: oklch(0.18 0.006 260);
+    --secondary: oklch(0.265 0.008 260);
+    --secondary-foreground: oklch(0.95 0.004 260);
+    --muted: oklch(0.265 0.008 260);
+    --muted-foreground: oklch(0.73 0.012 260);
+    --accent: oklch(0.265 0.008 260);
+    --accent-foreground: oklch(0.95 0.004 260);
+    --destructive: oklch(0.7 0.17 25);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 20%);
+    --ring: oklch(0.72 0.14 258);
+    --ok: oklch(0.74 0.15 152);
+    --info: oklch(0.74 0.13 258);
+    --warn: oklch(0.8 0.14 75);
+    --star: oklch(0.82 0.15 80);
+    --chart-1: oklch(0.95 0.004 260);
+    --sidebar: oklch(0.13 0.005 260);
+    --sidebar-accent: oklch(0.23 0.008 260);
+    --sidebar-border: oklch(0.25 0.008 260);
+    --on-state: oklch(0.16 0.006 260);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
   html {
     @apply font-sans;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    scrollbar-color: oklch(0.8 0.008 260) transparent;
+  }
+  html.dark {
+    scrollbar-color: oklch(0.4 0.008 260) transparent;
+  }
+  body {
+    @apply bg-background text-foreground;
+    caret-color: var(--foreground);
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  ::selection {
+    background: var(--brand);
+    color: var(--brand-foreground);
   }
   h1, h2, h3 {
-    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  a {
+    text-underline-offset: 3px;
+  }
+  :focus-visible {
+    outline-color: var(--ring);
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
@@ -125,21 +189,12 @@
   }
 }
 
-@utility chamfer {
-  /* Signature shape: top-right corner cut, like a GPU shroud bevel */
-  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+@utility tabular {
+  font-variant-numeric: tabular-nums;
 }
 
-@utility chamfer-sm {
-  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
-}
-
-@utility scanline {
-  /* Spec-sheet divider: dashed hairline */
-  background-image: repeating-linear-gradient(
-    to right,
-    var(--border) 0 6px,
-    transparent 6px 12px
-  );
-  height: 1px;
+/* The charge line: an order's (or the checkout's) progress filling left to right. */
+@utility charge-fill {
+  transform-origin: left center;
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
 }

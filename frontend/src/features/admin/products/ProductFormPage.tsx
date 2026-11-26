@@ -168,7 +168,7 @@ export function ProductFormPage() {
             <ArrowLeftIcon className="size-4" />
           </Link>
         </Button>
-        <h1 className="text-xl font-semibold">
+        <h1 className="text-2xl font-bold">
           {editing ? t('admin.products.edit') : t('admin.products.new')}
         </h1>
       </div>
@@ -217,7 +217,7 @@ export function ProductFormPage() {
                 <FormItem>
                   <FormLabel>{t('admin.products.price')}</FormLabel>
                   <FormControl>
-                    <Input type="number" step="0.01" min="0.01" className="font-mono" {...field} />
+                    <Input type="number" step="0.01" min="0.01" className="tabular" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -230,7 +230,7 @@ export function ProductFormPage() {
                 <FormItem>
                   <FormLabel>{t('admin.products.compareAtPrice')}</FormLabel>
                   <FormControl>
-                    <Input type="number" step="0.01" min="0.01" className="font-mono" {...field} />
+                    <Input type="number" step="0.01" min="0.01" className="tabular" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -327,7 +327,7 @@ export function ProductFormPage() {
                   render={({ field }) => (
                     <FormItem className="flex-1">
                       <FormControl>
-                        <Input placeholder={t('admin.products.specKey')} className="font-mono text-sm" {...field} />
+                        <Input placeholder={t('admin.products.specKey')} {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -383,7 +383,7 @@ export function ProductFormPage() {
                     <img
                       src={url}
                       alt=""
-                      className="chamfer-sm size-10 shrink-0 object-cover"
+                      className="size-10 shrink-0 rounded-md border border-border object-cover"
                       onError={(e) => ((e.target as HTMLImageElement).style.visibility = 'hidden')}
                     />
                   )}

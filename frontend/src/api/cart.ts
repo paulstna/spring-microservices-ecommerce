@@ -63,7 +63,7 @@ export function useRemoveCartItem() {
   return useMutation({
     mutationFn: (productId: string) =>
       apiFetch<Cart>(`${BASE}/items/${productId}`, { method: 'DELETE' }),
-    meta: { successMessage: 'cart.itemRemoved' },
+    // the cart line toasts its own confirmation, with an undo
     onMutate: async (productId) => {
       await qc.cancelQueries({ queryKey: keys.cart })
       const previous = qc.getQueryData<Cart>(keys.cart)

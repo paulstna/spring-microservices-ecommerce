@@ -4,11 +4,20 @@
     <meta charset="UTF-8" />
     <link
       rel="icon"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='12' fill='%237c5cff'/><path d='M55 15 30 55h16l-6 30 30-44H52z' fill='white'/></svg>"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='12' fill='%23f2cc1c'/><path d='M55 15 30 55h16l-6 30 30-44H52z' fill='%23171a1f'/></svg>"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="VOLTAJE — Hardware y componentes gamer" />
     <title>VOLTAJE · Hardware y componentes gamer</title>
+    <script>
+      // apply the saved (or OS) theme before first paint, so there is no light flash
+      try {
+        var t = localStorage.getItem('voltaje-theme')
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        if (t === 'dark') document.documentElement.classList.add('dark')
+        document.documentElement.style.colorScheme = t
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -11,29 +11,23 @@ interface PaginationControlsProps {
 export function PaginationControls({ page, onPageChange }: PaginationControlsProps) {
   const { t } = useTranslation()
   if (!page || page.totalPages <= 1) return null
+  const go = (p: number) => {
+    onPageChange(p)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
   return (
-    <div className="flex items-center justify-center gap-4 py-4">
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={page.page <= 0}
-        onClick={() => onPageChange(page.page - 1)}
-      >
-        <ChevronLeftIcon className="size-4" />
+    <nav className="flex items-center justify-center gap-3 py-6" aria-label={t('common.pagination')}>
+      <Button variant="outline" size="sm" disabled={page.page <= 0} onClick={() => go(page.page - 1)}>
+        <ChevronLeftIcon />
         {t('common.previous')}
       </Button>
-      <span className="font-mono text-sm text-muted-foreground">
+      <span className="text-sm text-muted-foreground tabular" aria-current="page">
         {t('common.pageOf', { page: page.page + 1, total: page.totalPages })}
       </span>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={!page.hasNext}
-        onClick={() => onPageChange(page.page + 1)}
-      >
+      <Button variant="outline" size="sm" disabled={!page.hasNext} onClick={() => go(page.page + 1)}>
         {t('common.next')}
-        <ChevronRightIcon className="size-4" />
+        <ChevronRightIcon />
       </Button>
-    </div>
+    </nav>
   )
 }

@@ -26,7 +26,17 @@
     "to": "Hasta",
     "notFound": "Página no encontrada",
     "notFoundBody": "La página que buscas no existe o fue movida.",
-    "goHome": "Ir al inicio"
+    "goHome": "Ir al inicio",
+    "breadcrumb": "Ruta de navegación",
+    "change": "Cambiar",
+    "clearSearch": "Borrar búsqueda",
+    "copied": "Copiado al portapapeles",
+    "copyLabel": "Copiar {{label}}",
+    "language": "Idioma",
+    "pagination": "Paginación",
+    "undo": "Deshacer",
+    "themeToDark": "Cambiar a modo oscuro",
+    "themeToLight": "Cambiar a modo claro"
   },
   "nav": {
     "catalog": "Catálogo",
@@ -38,7 +48,24 @@
     "login": "Iniciar sesión",
     "logout": "Cerrar sesión",
     "register": "Crear cuenta",
-    "searchPlaceholder": "Buscar GPUs, teclados, monitores…"
+    "searchPlaceholder": "Buscar GPUs, teclados, monitores…",
+    "accountAndOrders": "Cuenta y pedidos",
+    "accountMenu": "Menú de la cuenta de {{name}}",
+    "allProducts": "Todos los productos",
+    "cartEmptyShort": "Vacío",
+    "cartWithCount_one": "Carrito, {{count}} producto",
+    "cartWithCount_other": "Carrito, {{count}} productos",
+    "categories": "Categorías",
+    "hello": "Hola, identifícate",
+    "helloName": "Hola, {{name}}",
+    "home": "Inicio",
+    "newCustomer": "¿Cliente nuevo?",
+    "openMenu": "Abrir menú",
+    "shop": "Tienda",
+    "signedInAs": "Sesión iniciada como",
+    "skipToContent": "Saltar al contenido",
+    "yourAccount": "Tu cuenta",
+    "searchPlaceholderShort": "Buscar productos…"
   },
   "auth": {
     "callbackLoading": "Completando inicio de sesión…",
@@ -54,7 +81,17 @@
     "heroCta": "Explorar catálogo",
     "featured": "Destacados",
     "categories": "Categorías",
-    "browseCategory": "Ver {{category}}"
+    "browseCategory": "Ver {{category}}",
+    "heroSecondary": "Ver destacados",
+    "productCount_one": "{{count}} producto",
+    "productCount_other": "{{count}} productos",
+    "promise1Title": "Stock real",
+    "promise1Body": "Se reserva al confirmar; si no queda, no se cobra.",
+    "promise2Title": "Sin cargos por errores",
+    "promise2Body": "Si un paso del pedido falla, se revierte y te decimos por qué.",
+    "promise3Title": "Seguimiento de envío",
+    "promise3Body": "Número de seguimiento y avisos en tu cuenta.",
+    "seeProduct": "Ver producto"
   },
   "catalog": {
     "title": "Catálogo",
@@ -79,7 +116,24 @@
     "results_other": "{{count}} resultados",
     "noResults": "Sin resultados con estos filtros",
     "noResultsBody": "Prueba con otra búsqueda o limpia los filtros.",
-    "clearFilters": "Limpiar filtros"
+    "clearFilters": "Limpiar filtros",
+    "activeFilters": "Filtros activos",
+    "applyPrice": "Aplicar precio",
+    "availability": "Disponibilidad",
+    "noResultsQuery": "No encontramos productos para «{{q}}». Revisa la ortografía o prueba con una marca o modelo.",
+    "priceRangeInvalid": "El mínimo no puede ser mayor que el máximo.",
+    "ratingChip_one": "{{count}}★ o más",
+    "ratingChip_other": "{{count}}★ o más",
+    "removeFilter": "Quitar filtro: {{label}}",
+    "resultsFor": "Resultados para «{{q}}»",
+    "search": "Búsqueda",
+    "seeFeatured": "Ver destacados",
+    "showLess": "Ver menos",
+    "showMore_one": "Ver {{count}} más",
+    "showMore_other": "Ver {{count}} más",
+    "showResults_one": "Ver {{count}} resultado",
+    "showResults_other": "Ver {{count}} resultados",
+    "sortBy": "Ordenar por"
   },
   "product": {
     "addToCart": "Añadir al carrito",
@@ -97,7 +151,30 @@
     "featuredBadge": "Destacado",
     "save": "Ahorra {{amount}}",
     "notFound": "Producto no encontrado",
-    "notFoundBody": "Este producto no existe o ya no está disponible."
+    "notFoundBody": "Este producto no existe o ya no está disponible.",
+    "allSpecs_one": "Ver la especificación",
+    "allSpecs_other": "Ver las {{count}} especificaciones",
+    "alreadyInCart_one": "Ya tienes {{count}} en el carrito.",
+    "alreadyInCart_other": "Ya tienes {{count}} en el carrito.",
+    "assure1": "El stock se reserva al confirmar: si no queda, no se cobra.",
+    "assure2": "Si algún paso del pedido falla, se revierte y te decimos por qué.",
+    "assure3": "Envío con número de seguimiento y avisos en tu cuenta.",
+    "decrease": "Quitar uno",
+    "gallery": "Imágenes del producto",
+    "goToCart": "Ir al carrito",
+    "highlights": "Lo esencial",
+    "imageN": "Imagen {{n}} de {{total}}",
+    "increase": "Añadir uno",
+    "loginForStock": "para ver la disponibilidad.",
+    "loginToBuy": "Inicia sesión para comprar",
+    "loginToBuyHint": "Tu carrito se guarda en tu cuenta.",
+    "lowStock_one": "¡Solo queda {{count}}!",
+    "lowStock_other": "Solo quedan {{count}}",
+    "moreFrom": "Más de {{brand}}",
+    "noImage": "Sin imagen",
+    "previousPrice": "Precio anterior:",
+    "sections": "Secciones del producto",
+    "taxNote": "Precio en dólares estadounidenses (US$)."
   },
   "reviews": {
     "title": "Reseñas",
@@ -122,7 +199,12 @@
     "updated": "Reseña actualizada",
     "deleted": "Reseña eliminada",
     "loginToReview": "Inicia sesión para escribir una reseña",
-    "purchaseRequired": "Solo quienes compraron este producto pueden reseñarlo"
+    "purchaseRequired": "Solo quienes compraron este producto pueden reseñarlo",
+    "filterHint": "Pulsa una fila para filtrar por estrellas.",
+    "ratingOf": "Valoración: {{rating}} de 5",
+    "showAll": "Ver todas",
+    "showingStars_one": "Mostrando reseñas de {{count}} estrella.",
+    "showingStars_other": "Mostrando reseñas de {{count}} estrellas."
   },
   "cart": {
     "title": "Carrito",
@@ -138,7 +220,14 @@
     "remove": "Quitar",
     "unitPrice": "Precio unitario",
     "itemRemoved": "Producto quitado del carrito",
-    "cleared": "Carrito vaciado"
+    "cleared": "Carrito vaciado",
+    "each": "c/u",
+    "itemRemovedNamed": "Quitaste «{{name}}» del carrito",
+    "stockNote": "El stock se reserva al confirmar el pedido. Si algo no está disponible, no se te cobra.",
+    "subtotalUnits_one": "Subtotal ({{count}} producto)",
+    "subtotalUnits_other": "Subtotal ({{count}} productos)",
+    "units_one": "{{count}} producto",
+    "units_other": "{{count}} productos"
   },
   "checkout": {
     "title": "Finalizar compra",
@@ -170,8 +259,25 @@
       "OUT_OF_STOCK": "Uno o más productos se quedaron sin stock. El carrito sigue intacto: ajusta las cantidades e inténtalo de nuevo.",
       "PAYMENT_FAILED": "El pago fue rechazado. Prueba con otro método o revisa el total.",
       "DELIVERY_FAILED": "No se pudo crear el envío a esa dirección. Revisa los datos e inténtalo de nuevo.",
-      "SAGA_ERROR": "Ocurrió un error inesperado al procesar el pedido. No se realizó ningún cobro; inténtalo de nuevo."
-    }
+      "SAGA_ERROR": "Ocurrió un error inesperado al procesar el pedido. Si se llegó a hacer algún cobro, se revierte automáticamente; inténtalo de nuevo."
+    },
+    "continueToPayment": "Continuar al pago",
+    "continueToReview": "Revisar pedido",
+    "countryHint": "Código ISO de 2 letras, por ejemplo ES, MX o PE.",
+    "dontClose": "No cierres esta ventana.",
+    "editCart": "Editar carrito",
+    "fixErrors": "Revisa los campos marcados para continuar.",
+    "pendingTitle": "Estamos procesando tu pedido",
+    "pendingBody": "Tu pedido todavía está en curso. Puedes seguir su estado desde Mis pedidos.",
+    "placeOrderTotal": "Pagar {{total}}",
+    "progress": "Progreso de la compra",
+    "stepCounter": "Paso {{n}} de {{total}}",
+    "stepAddressTitle": "¿A dónde lo enviamos?",
+    "stepPaymentTitle": "¿Cómo quieres pagar?",
+    "stepReviewTitle": "Revisa y confirma",
+    "submitErrorTitle": "No se pudo enviar el pedido",
+    "trackOrder": "Seguir mi pedido",
+    "whatHappens": "Al pagar reservamos el stock, cobramos y creamos el envío. Si algún paso falla, el pedido se revierte y no se te cobra."
   },
   "orders": {
     "title": "Mis pedidos",
@@ -197,7 +303,33 @@
     "paymentMethod": "Método de pago",
     "shippingAddress": "Dirección de envío",
     "failureReasonLabel": "Motivo del fallo",
-    "notFound": "Pedido no encontrado"
+    "notFound": "Pedido no encontrado",
+    "allStatuses": "Todos los estados",
+    "etaShort": "Estimada: {{date}}",
+    "noMatches": "Ningún pedido coincide con los filtros",
+    "noMatchesBody": "Prueba con otro estado o amplía el rango de fechas.",
+    "noShipmentFailed": "Este pedido no generó envío.",
+    "orderId": "ID del pedido",
+    "placedOnShort": "Fecha",
+    "rangeInvalid": "La fecha «desde» no puede ser posterior a «hasta».",
+    "viewDetail": "Ver detalle",
+    "headline": {
+      "CREATED": "Pedido recibido",
+      "INVENTORY_RESERVED": "Reservando tu stock",
+      "PAYMENT_CHARGED": "Pago recibido",
+      "CONFIRMED": "Confirmado, preparando el envío",
+      "CANCELLED": "Pedido cancelado"
+    },
+    "shipHeadline": {
+      "PENDING": "Preparando el envío",
+      "CREATED": "Preparando el envío",
+      "PREPARING": "Preparando el envío",
+      "SHIPPED": "Enviado",
+      "IN_TRANSIT": "En camino",
+      "DELIVERED": "Entregado",
+      "FAILED": "Problema con el envío",
+      "CANCELLED": "Envío cancelado"
+    }
   },
   "account": {
     "title": "Mi cuenta",
@@ -242,7 +374,10 @@
     "summaryTotalSpent": "Total gastado",
     "summaryLastOrder": "Último pedido",
     "summaryByStatus": "Pedidos por estado",
-    "summaryNoOrders": "Todavía no hay compras registradas."
+    "summaryNoOrders": "Todavía no hay compras registradas.",
+    "deleteAccountHint": "Se cerrará tu sesión y tu perfil quedará marcado para eliminación.",
+    "personalData": "Datos personales",
+    "personalDataBody": "Los usamos para tus pedidos y envíos. El teléfono y la fecha de nacimiento son obligatorios."
   },
   "notifications": {
     "title": "Notificaciones",
@@ -256,7 +391,12 @@
       "ORDER_FAILED": "Pedido fallido",
       "SHIPMENT_SHIPPED": "Pedido enviado",
       "SHIPMENT_DELIVERED": "Pedido entregado"
-    }
+    },
+    "allRead": "Estás al día.",
+    "markAllRead": "Marcar todas como leídas",
+    "new": "Nueva",
+    "unreadLabel": "sin leer",
+    "viewAll": "Ver todas las notificaciones"
   },
   "status": {
     "order": {
@@ -316,7 +456,23 @@
       "topProducts": "Más vendidos",
       "unitsSold": "Unidades",
       "noSales": "Aún no hay ventas confirmadas.",
-      "recentOrders": "Pedidos recientes"
+      "recentOrders": "Pedidos recientes",
+      "allGood": "Todo en orden",
+      "avgTicket": "Ticket medio",
+      "needsAttention": "Requiere atención",
+      "ofOrders_one": "de {{count}} pedido",
+      "ofOrders_other": "de {{count}} pedidos",
+      "outcomes": "Resultado de los pedidos",
+      "outcome": {
+        "CONFIRMED": "Confirmados",
+        "PENDING": "En curso",
+        "FAILED": "Fallidos",
+        "CANCELLED": "Cancelados"
+      },
+      "restock": "Reponer",
+      "review": "Revisar",
+      "sales": "Ventas",
+      "subtitle": "Lo que necesita tu atención primero, y luego cómo va la tienda."
     },
     "products": {
       "title": "Productos",
@@ -407,12 +563,15 @@
       "updated": "Usuario actualizado",
       "rolesUpdated": "Roles actualizados",
       "selfWarning": "No puedes quitarte tu propio rol ADMIN"
-    }
+    },
+    "backOffice": "Back-office"
   },
   "errors": {
     "generic": "Algo salió mal. Inténtalo de nuevo.",
     "network": "No se pudo conectar con el servidor. ¿Está el backend levantado?",
-    "loadFailed": "No se pudieron cargar los datos."
+    "loadFailed": "No se pudieron cargar los datos.",
+    "loadTitle": "No pudimos cargar los productos",
+    "loadBody": "Comprueba tu conexión e inténtalo de nuevo."
   },
   "validation": {
     "required": "Este campo es obligatorio",
@@ -427,5 +586,62 @@
     "urlFormat": "Debe ser una URL válida",
     "min": "Mínimo {{count}} caracteres",
     "max": "Máximo {{count}} caracteres"
+  },
+  "categories": {
+    "componentes": "Componentes",
+    "perifericos": "Periféricos",
+    "monitores": "Monitores",
+    "laptops": "Laptops",
+    "almacenamiento": "Almacenamiento"
+  },
+  "footer": {
+    "about": "Componentes, periféricos y equipos para gaming, con stock real y seguimiento de cada pedido.",
+    "demo": "VOLTAJE es una tienda de demostración: los pagos son simulados.",
+    "howWeWork": "Cómo funciona",
+    "point1": "Reservamos el stock al confirmar el pedido.",
+    "point2": "Si un paso falla, el pedido se revierte sin cargo.",
+    "point3": "Te avisamos cuando tu pedido sale y cuando llega."
+  },
+  "journey": {
+    "CREATED": "Pedido recibido",
+    "INVENTORY_RESERVED": "Stock reservado",
+    "PAYMENT_CHARGED": "Pago cobrado",
+    "CONFIRMED": "Confirmado",
+    "SHIPPED": "Enviado",
+    "DELIVERED": "Entregado",
+    "rolledBack": "Pedido revertido"
+  },
+  "paymentMethod": {
+    "CARD": "Tarjeta de crédito/débito",
+    "PAYPAL": "PayPal",
+    "TRANSFER": "Transferencia bancaria"
+  },
+  "failure": {
+    "PAYMENT_FAILED": {
+      "title": "Tu pago no fue aprobado",
+      "body": "El cobro fue rechazado, así que el pedido no se realizó. Puedes intentarlo de nuevo con otro método de pago.",
+      "cta": "Probar otro método de pago"
+    },
+    "OUT_OF_STOCK": {
+      "title": "Un producto se agotó mientras comprabas",
+      "body": "Al confirmar ya no quedaba stock suficiente de uno de los productos, así que el pedido no se realizó. Ajusta las cantidades en tu carrito y vuelve a intentarlo.",
+      "cta": "Revisar mi carrito"
+    },
+    "DELIVERY_FAILED": {
+      "title": "No podemos enviar a esa dirección",
+      "body": "No se pudo programar el envío a la dirección indicada, así que cancelamos el pedido. Revisa la dirección o usa otra y vuelve a intentarlo.",
+      "cta": "Usar otra dirección"
+    },
+    "SAGA_ERROR": {
+      "title": "No pudimos procesar tu pedido",
+      "body": "Tuvimos un problema técnico de nuestro lado al procesarlo. Vuelve a intentarlo en unos minutos.",
+      "cta": "Intentar de nuevo"
+    },
+    "notCharged": "No se te cobró nada",
+    "refunded": "El cobro se reembolsó automáticamente",
+    "maybeRefunded": "Si se llegó a hacer algún cobro, se reembolsa automáticamente",
+    "cartKept": "Tus productos siguen en el carrito",
+    "viewDetail": "Ver detalle del pedido",
+    "whatHappened": "Qué pasó con tu pedido"
   }
 }

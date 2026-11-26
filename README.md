@@ -2,16 +2,24 @@
 
 [![CI](https://github.com/paulstna/spring-microservices-ecommerce/actions/workflows/ci.yml/badge.svg)](https://github.com/paulstna/spring-microservices-ecommerce/actions/workflows/ci.yml)
 
-An e-commerce backend built as ten independently deployable Spring Boot services, to
-practise the parts of distributed systems that only show up once a system is actually
-distributed: a checkout that spans four services and has to undo itself when one of them
-says no, a database per service, asynchronous events, and enough observability to answer
-"why was that request slow?" without guessing.
+A complete e-commerce platform built on a microservices architecture: ten independently
+deployable Spring Boot services — catalog and inventory, cart, orders, payments, shipping,
+notifications and user accounts, plus a config server, a service registry and an API
+gateway — secured end to end with Keycloak (OAuth2/OIDC).
 
-It runs on Docker Compose with one command, and ships with **VOLTAJE**, a React
-storefront and admin back-office in [`frontend/`](frontend/README.md) that drives the
-whole API — catalog, checkout, order tracking, and an `/admin` panel with a sales
-dashboard and user management.
+Checkout is an **orchestrated saga** across four services: it reserves stock, takes the
+payment, creates the shipment and confirms the order, and when any step fails it
+compensates the ones that already succeeded — releasing the stock, refunding the charge —
+then publishes the outcome to **Kafka**. Every service owns its own database, every call the
+saga makes sits behind a circuit breaker, and the whole platform is observable:
+metrics, traces and logs in **Grafana, Prometheus, Tempo and Loki**, cross-linked so a slow
+request can be followed from a dashboard panel to its trace and its log lines.
+
+It ships with **VOLTAJE**, a React storefront and admin back-office in
+[`frontend/`](frontend/README.md) that drives the whole API — catalog, checkout, order
+tracking, notifications, and an `/admin` panel with a sales dashboard, inventory and user
+management — and runs with one command on Docker Compose, in a development stack and in a
+production-like one with a PostgreSQL instance per service.
 
 ![Architecture overview](docs/architecture/architecture-overview.png)
 
@@ -109,7 +117,7 @@ and the notification service picks it up on the other side of the broker:
 
 [![A compensated checkout, span by span](docs/img/tempo-compensated-trace.png)](docs/img/tempo-compensated-trace.png)
 
-## What it demonstrates
+## Engineering highlights
 
 - **Saga orchestration with real compensation** — including a Testcontainers test that runs
   the whole thing against a real PostgreSQL and a real Kafka, and asserts the compensating

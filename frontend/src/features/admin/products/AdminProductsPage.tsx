@@ -26,6 +26,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatCurrency } from '@/lib/format'
+import { categoryLabel } from '@/lib/labels'
 import { cn } from '@/lib/utils'
 
 const ALL = 'ALL'
@@ -49,7 +50,7 @@ export function AdminProductsPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">{t('admin.products.title')}</h1>
+        <h1 className="text-2xl font-bold">{t('admin.products.title')}</h1>
         <Button asChild>
           <Link to="/admin/products/new">
             <PlusIcon className="size-4" />
@@ -124,21 +125,21 @@ export function AdminProductsPage() {
                     <TableCell className="max-w-64">
                       <span className="line-clamp-1 font-medium">{product.name}</span>
                       {product.featured && (
-                        <Badge variant="outline" className="mt-0.5 border-primary/40 text-[10px] text-primary">
+                        <Badge variant="secondary" className="mt-1 text-[11px]">
                           {t('product.featuredBadge')}
                         </Badge>
                       )}
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground capitalize">
-                      {product.category}
+                    <TableCell className="text-sm text-muted-foreground">
+                      {categoryLabel(t, product.category)}
                     </TableCell>
                     <TableCell className="font-mono text-xs text-muted-foreground">
                       {product.sku ?? '—'}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-sm">
+                    <TableCell className="text-right font-medium tabular">
                       {formatCurrency(product.price)}
                     </TableCell>
-                    <TableCell className="text-center font-mono text-xs text-muted-foreground">
+                    <TableCell className="text-center text-sm text-muted-foreground tabular">
                       {product.averageRating != null && (product.reviewCount ?? 0) > 0
                         ? `${product.averageRating.toFixed(1)} (${product.reviewCount})`
                         : '—'}
@@ -148,8 +149,8 @@ export function AdminProductsPage() {
                         variant="outline"
                         className={
                           product.active
-                            ? 'border-ok/40 bg-ok/10 text-ok'
-                            : 'border-border bg-muted text-muted-foreground'
+                            ? 'border-transparent bg-ok/10 text-ok'
+                            : 'border-transparent bg-muted text-muted-foreground'
                         }
                       >
                         {product.active ? t('admin.products.active') : t('admin.products.inactive')}

@@ -1,9 +1,10 @@
-import { ArrowLeftIcon, SlidersIcon, TruckIcon } from 'lucide-react'
+import { SlidersIcon, TruckIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { useAdminOrder, useForceOrderStatus } from '@/api/orders'
 import { useUpdateDeliveryStatus } from '@/api/delivery'
+import { Breadcrumbs } from '@/components/shared/Breadcrumbs'
 import { FullPageSpinner } from '@/components/shared/FullPageSpinner'
 import { NotFoundPage } from '@/components/shared/NotFoundPage'
 import { StatusBadge } from '@/components/shared/StatusBadge'
@@ -26,6 +27,7 @@ import {
 } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { formatDateTime } from '@/lib/format'
+import { shortOrderId } from '@/lib/labels'
 import {
   DELIVERY_STATUSES,
   ORDER_FAILURE_REASONS,
@@ -34,7 +36,7 @@ import {
   type OrderFailureReason,
   type OrderStatus,
 } from '@/types/enums'
-import { OrderItemsCard, ShipmentCard, ShippingCard } from '@/features/orders/OrderDetailSections'
+import { CopyCode, OrderItemsCard, ShipmentCard, ShippingCard } from '@/features/orders/OrderDetailSections'
 import { OrderTimeline } from '@/features/orders/OrderTimeline'
 
 function ForceStatusDialog({ orderId, current }: { orderId: string; current: OrderStatus }) {
@@ -174,50 +176,58 @@ export function AdminOrderDetailPage() {
   if (isError || !order) return <NotFoundPage />
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button asChild variant="ghost" size="icon-sm" aria-label={t('common.back')}>
-          <Link to="/admin/orders">
-            <ArrowLeftIcon className="size-4" />
-          </Link>
-        </Button>
-        <h1 className="text-lg font-semibold">{t('orders.order')}</h1>
-        <span className="font-mono text-xs text-muted-foreground">[ {order.orderId} ]</span>
-        <div className="ml-auto flex items-center gap-2">
-          <StatusBadge kind="order" value={order.status} />
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        <span>
-          {t('admin.orders.user')}: <span className="font-mono text-xs">{order.userId}</span>
-        </span>
-        <span aria-hidden>·</span>
-        <span>
-          {t('orders.placedOn')} {formatDateTime(order.createdAt)}
-        </span>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        <ForceStatusDialog orderId={order.orderId} current={order.status} />
-        {(order.status === 'CONFIRMED' || order.shipmentInfo?.status) && (
-          <UpdateDeliveryDialog
-            orderId={order.orderId}
-            current={order.shipmentInfo?.status ?? null}
-          />
-        )}
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="flex flex-col gap-4">
-          <div className="rounded-lg border border-border bg-card p-4">
-            <h2 className="mb-3 text-sm font-semibold">{t('orders.timeline')}</h2>
-            <OrderTimeline order={order} />
+    <div className="flex flex-col gap-6">
+      <Breadcrumbs
+        items={[
+          { label: t('admin.navOrders'), to: '/admin/orders' },
+          { label: `#${shortOrderId(order.orderId)}` },
+        ]}
+      />
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-bold">
+              {t('orders.order')} #{shortOrderId(order.orderId)}
+            </h1>
+            <StatusBadge kind="order" value={order.status} />
           </div>
-          <ShipmentCard order={order} />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <span>
+              {t('orders.placedOn')} {formatDateTime(order.createdAt)}
+            </span>
+            <span aria-hidden>·</span>
+            <CopyCode value={order.orderId} label={t('orders.orderId')} />
+            <span aria-hidden>·</span>
+            <span className="flex items-center gap-1.5">
+              {t('admin.orders.user')}: <CopyCode value={order.userId} label={t('admin.orders.user')} />
+            </span>
+          </div>
         </div>
-        <div className="flex flex-col gap-4">
-          <OrderItemsCard order={order} />
+        <div className="flex flex-wrap gap-2">
+          {(order.status === 'CONFIRMED' || order.shipmentInfo?.status) && (
+            <UpdateDeliveryDialog orderId={order.orderId} current={order.shipmentInfo?.status ?? null} />
+          )}
+          <ForceStatusDialog orderId={order.orderId} current={order.status} />
+        </div>
+      </div>
+
+      <section className="rounded-xl border border-border bg-card p-5 sm:p-6" aria-labelledby="admin-journey">
+        <h2 id="admin-journey" className="mb-5 text-base font-semibold">
+          {t('orders.timeline')}
+        </h2>
+        <OrderTimeline order={order} />
+        {order.status === 'FAILED' && order.failureReason && (
+          <p className="mt-5 rounded-lg bg-warn/10 px-4 py-3 text-sm">
+            <span className="font-semibold">{t('orders.failureReasonLabel')}:</span>{' '}
+            {t(`status.failure.${order.failureReason}`)}
+          </p>
+        )}
+      </section>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[1.3fr_1fr]">
+        <OrderItemsCard order={order} />
+        <div className="flex flex-col gap-6">
+          <ShipmentCard order={order} />
           <ShippingCard order={order} />
         </div>
       </div>

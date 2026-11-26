@@ -1,26 +1,22 @@
 import { useTranslation } from 'react-i18next'
 
-/** Spec-sheet treatment: mono keys, hairline rows — data presented like a datasheet. */
 export function SpecsTable({ specs }: { specs: Record<string, string> }) {
   const { t } = useTranslation()
   const entries = Object.entries(specs)
   if (entries.length === 0) return null
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-base font-semibold">{t('product.specs')}</h2>
-      <dl className="overflow-hidden rounded-lg border border-border">
-        {entries.map(([key, value], i) => (
-          <div
-            key={key}
-            className={`grid grid-cols-[minmax(8rem,1fr)_2fr] gap-4 px-4 py-2.5 text-sm ${i % 2 === 0 ? 'bg-card' : 'bg-background'}`}
-          >
-            <dt className="font-mono text-xs tracking-wide text-muted-foreground uppercase">
+    <table className="w-full overflow-hidden rounded-xl border border-border bg-card text-sm">
+      <caption className="sr-only">{t('product.specs')}</caption>
+      <tbody>
+        {entries.map(([key, value]) => (
+          <tr key={key} className="border-b border-border last:border-b-0 even:bg-muted/50">
+            <th scope="row" className="w-2/5 px-4 py-3 text-left align-top font-medium text-muted-foreground">
               {key}
-            </dt>
-            <dd>{value}</dd>
-          </div>
+            </th>
+            <td className="px-4 py-3 text-foreground">{value}</td>
+          </tr>
         ))}
-      </dl>
-    </section>
+      </tbody>
+    </table>
   )
 }

@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import type { DeliveryStatus, OrderStatus, StockStatus } from '@/types/enums'
 
@@ -11,14 +10,23 @@ export function availabilityOf(availableStock: number, lowStockThreshold: number
   return availableStock <= lowStockThreshold ? 'LOW' : 'IN_STOCK'
 }
 
-type Tone = 'ok' | 'warn' | 'bad' | 'neutral' | 'info'
+export type Tone = 'ok' | 'warn' | 'bad' | 'neutral' | 'info'
 
-const toneClasses: Record<Tone, string> = {
-  ok: 'border-ok/40 bg-ok/10 text-ok',
-  warn: 'border-deal/40 bg-deal/10 text-deal',
-  bad: 'border-destructive/40 bg-destructive/10 text-destructive',
-  info: 'border-info/40 bg-info/10 text-info',
-  neutral: 'border-border bg-muted text-muted-foreground',
+/** Soft tint + coloured text; the dot repeats the tone so colour is never the only carrier. */
+export const toneClasses: Record<Tone, string> = {
+  ok: 'bg-ok/10 text-ok',
+  warn: 'bg-warn/12 text-warn',
+  bad: 'bg-destructive/10 text-destructive',
+  info: 'bg-info/10 text-info',
+  neutral: 'bg-muted text-muted-foreground',
+}
+
+const dotClasses: Record<Tone, string> = {
+  ok: 'bg-ok',
+  warn: 'bg-warn',
+  bad: 'bg-destructive',
+  info: 'bg-info',
+  neutral: 'bg-muted-foreground/60',
 }
 
 const orderTones: Record<OrderStatus, Tone> = {
@@ -27,7 +35,7 @@ const orderTones: Record<OrderStatus, Tone> = {
   PAYMENT_CHARGED: 'warn',
   CONFIRMED: 'ok',
   FAILED: 'bad',
-  CANCELLED: 'bad',
+  CANCELLED: 'neutral',
 }
 
 const deliveryTones: Record<DeliveryStatus, Tone> = {
@@ -38,7 +46,7 @@ const deliveryTones: Record<DeliveryStatus, Tone> = {
   IN_TRANSIT: 'info',
   DELIVERED: 'ok',
   FAILED: 'bad',
-  CANCELLED: 'bad',
+  CANCELLED: 'neutral',
 }
 
 const stockTones: Record<StockStatus, Tone> = {
@@ -57,6 +65,16 @@ const availabilityTones: Record<Availability, Tone> = {
   OUT: 'bad',
 }
 
+export function toneFor(kind: StatusBadgeProps['kind'], value: string): Tone {
+  return kind === 'order'
+    ? (orderTones[value as OrderStatus] ?? 'neutral')
+    : kind === 'delivery'
+      ? (deliveryTones[value as DeliveryStatus] ?? 'neutral')
+      : kind === 'availability'
+        ? (availabilityTones[value as Availability] ?? 'neutral')
+        : (stockTones[value as StockStatus] ?? 'neutral')
+}
+
 interface StatusBadgeProps {
   kind: 'order' | 'delivery' | 'stock' | 'availability'
   value: string
@@ -65,17 +83,17 @@ interface StatusBadgeProps {
 
 export function StatusBadge({ kind, value, className }: StatusBadgeProps) {
   const { t } = useTranslation()
-  const tone =
-    kind === 'order'
-      ? (orderTones[value as OrderStatus] ?? 'neutral')
-      : kind === 'delivery'
-        ? (deliveryTones[value as DeliveryStatus] ?? 'neutral')
-        : kind === 'availability'
-          ? (availabilityTones[value as Availability] ?? 'neutral')
-          : (stockTones[value as StockStatus] ?? 'neutral')
+  const tone = toneFor(kind, value)
   return (
-    <Badge variant="outline" className={cn('font-mono text-[11px] uppercase tracking-wide', toneClasses[tone], className)}>
+    <span
+      className={cn(
+        'inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium whitespace-nowrap',
+        toneClasses[tone],
+        className,
+      )}
+    >
+      <span className={cn('size-1.5 rounded-full', dotClasses[tone])} aria-hidden />
       {t(`status.${kind}.${value}`, { defaultValue: value })}
-    </Badge>
+    </span>
   )
 }

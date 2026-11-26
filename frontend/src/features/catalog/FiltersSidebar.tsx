@@ -1,61 +1,118 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useBrands, useCategories } from '@/api/products'
 import { RatingStars } from '@/components/shared/RatingStars'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
+import { categoryLabel } from '@/lib/labels'
 import { cn } from '@/lib/utils'
 import type { Facet, ProductFilters } from '@/types/product'
 
+type Patch = Partial<Record<keyof ProductFilters, string | number | boolean | undefined>>
+
 interface FiltersSidebarProps {
   filters: ProductFilters
-  update: (patch: Partial<Record<keyof ProductFilters, string | number | boolean | undefined>>) => void
-  clear: () => void
-  activeFilterCount: number
+  update: (patch: Patch) => void
 }
 
-function FacetList({
-  title,
-  facets,
-  selected,
-  onSelect,
-}: {
-  title: string
-  facets: Facet[] | undefined
-  selected: string | undefined
-  onSelect: (value: string | undefined) => void
-}) {
-  if (!facets?.length) return null
+const BRANDS_COLLAPSED = 6
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <fieldset className="flex flex-col gap-1">
-      <legend className="mb-2 font-mono text-[11px] tracking-widest text-muted-foreground uppercase">
-        {title}
-      </legend>
-      {facets.map((facet) => {
-        const active = selected === facet.value
-        return (
-          <button
-            key={facet.value}
-            type="button"
-            onClick={() => onSelect(active ? undefined : facet.value)}
-            aria-pressed={active}
-            className={cn(
-              'flex cursor-pointer items-center justify-between rounded-md px-2 py-1 text-left text-sm capitalize transition-colors',
-              active ? 'bg-primary/15 text-primary' : 'text-foreground/80 hover:bg-accent',
-            )}
-          >
-            <span>{facet.value}</span>
-            <span className="font-mono text-xs text-muted-foreground">{facet.count}</span>
-          </button>
-        )
-      })}
+    <fieldset className="flex flex-col gap-1 border-b border-border pb-5 last:border-b-0">
+      <legend className="mb-2 text-sm font-semibold text-foreground">{title}</legend>
+      {children}
     </fieldset>
   )
 }
 
-export function FiltersSidebar({ filters, update, clear, activeFilterCount }: FiltersSidebarProps) {
+/** Single-choice facet (the API filters by one value): radio semantics, click again to clear. */
+function FacetOptions({
+  name,
+  facets,
+  selected,
+  onSelect,
+  format = (v) => v,
+  collapseAfter,
+}: {
+  name: string
+  facets: Facet[] | undefined
+  selected: string | undefined
+  onSelect: (value: string | undefined) => void
+  format?: (value: string) => string
+  collapseAfter?: number
+}) {
+  const { t } = useTranslation()
+  const [expanded, setExpanded] = useState(false)
+  if (!facets) {
+    return (
+      <div className="flex flex-col gap-2" aria-hidden>
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="h-5 animate-pulse rounded bg-muted" />
+        ))}
+      </div>
+    )
+  }
+  const selectedIndex = facets.findIndex((f) => f.value === selected)
+  const limit =
+    collapseAfter && !expanded && facets.length > collapseAfter + 1
+      ? Math.max(collapseAfter, selectedIndex + 1)
+      : facets.length
+  return (
+    <div className="flex flex-col" role="radiogroup">
+      {facets.slice(0, limit).map((facet) => {
+        const active = selected === facet.value
+        return (
+          <label
+            key={facet.value}
+            className="group flex cursor-pointer items-center gap-2.5 rounded-md px-1.5 py-1.5 text-sm hover:bg-muted"
+          >
+            <input
+              type="radio"
+              name={name}
+              checked={active}
+              onChange={() => onSelect(facet.value)}
+              onClick={() => active && onSelect(undefined)}
+              className="peer sr-only"
+            />
+            <span
+              aria-hidden
+              className={cn(
+                'flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors peer-focus-visible:ring-3 peer-focus-visible:ring-ring/40',
+                active ? 'border-foreground bg-foreground' : 'border-input bg-card group-hover:border-foreground/50',
+              )}
+            >
+              {active && <span className="size-1.5 rounded-full bg-background" />}
+            </span>
+            <span className={cn('flex-1 truncate', active && 'font-semibold')}>{format(facet.value)}</span>
+            <span className="text-xs text-muted-foreground tabular">{facet.count}</span>
+          </label>
+        )
+      })}
+      {limit < facets.length && (
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          className="mt-1 w-fit cursor-pointer px-1.5 text-sm font-semibold underline-offset-4 hover:underline"
+        >
+          {t('catalog.showMore', { count: facets.length - limit })}
+        </button>
+      )}
+      {expanded && collapseAfter && (
+        <button
+          type="button"
+          onClick={() => setExpanded(false)}
+          className="mt-1 w-fit cursor-pointer px-1.5 text-sm font-semibold underline-offset-4 hover:underline"
+        >
+          {t('catalog.showLess')}
+        </button>
+      )}
+    </div>
+  )
+}
+
+export function FiltersSidebar({ filters, update }: FiltersSidebarProps) {
   const { t } = useTranslation()
   const { data: categories } = useCategories()
   const { data: brands } = useBrands()
@@ -67,118 +124,140 @@ export function FiltersSidebar({ filters, update, clear, activeFilterCount }: Fi
     setMaxPrice(filters.maxPrice?.toString() ?? '')
   }, [filters.minPrice, filters.maxPrice])
 
+  const min = minPrice ? Number(minPrice) : undefined
+  const max = maxPrice ? Number(maxPrice) : undefined
+  const priceInvalid = min !== undefined && max !== undefined && min > max
+  const priceDirty = min !== filters.minPrice || max !== filters.maxPrice
+
   const applyPrices = () => {
-    update({
-      minPrice: minPrice ? Number(minPrice) : undefined,
-      maxPrice: maxPrice ? Number(maxPrice) : undefined,
-    })
+    if (priceInvalid) return
+    update({ minPrice: min, maxPrice: max })
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <h2 className="font-display text-sm font-semibold tracking-wider uppercase">
-          {t('catalog.filters')}
-        </h2>
-        {activeFilterCount > 0 && (
-          <Button variant="ghost" size="sm" onClick={clear} className="h-7 text-xs">
-            {t('catalog.clearFilters')}
+    <div className="flex flex-col gap-5">
+      <Section title={t('catalog.category')}>
+        <FacetOptions
+          name="category"
+          facets={categories}
+          selected={filters.category}
+          onSelect={(category) => update({ category })}
+          format={(v) => categoryLabel(t, v)}
+        />
+      </Section>
+
+      <Section title={t('catalog.brand')}>
+        <FacetOptions
+          name="brand"
+          facets={brands}
+          selected={filters.brand}
+          onSelect={(brand) => update({ brand })}
+          collapseAfter={BRANDS_COLLAPSED}
+        />
+      </Section>
+
+      <Section title={t('catalog.price')}>
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            applyPrices()
+          }}
+        >
+          <div className="flex items-center gap-2">
+            <label className="flex-1">
+              <span className="sr-only">{t('catalog.minPrice')}</span>
+              <Input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                placeholder={t('catalog.minPrice')}
+                value={minPrice}
+                onChange={(e) => setMinPrice(e.target.value)}
+                className="tabular"
+                aria-invalid={priceInvalid || undefined}
+              />
+            </label>
+            <span className="text-muted-foreground" aria-hidden>
+              –
+            </span>
+            <label className="flex-1">
+              <span className="sr-only">{t('catalog.maxPrice')}</span>
+              <Input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                placeholder={t('catalog.maxPrice')}
+                value={maxPrice}
+                onChange={(e) => setMaxPrice(e.target.value)}
+                className="tabular"
+                aria-invalid={priceInvalid || undefined}
+              />
+            </label>
+          </div>
+          {priceInvalid && (
+            <p className="text-xs text-destructive" role="alert">
+              {t('catalog.priceRangeInvalid')}
+            </p>
+          )}
+          <Button type="submit" variant="outline" size="sm" disabled={!priceDirty || priceInvalid}>
+            {t('catalog.applyPrice')}
           </Button>
-        )}
-      </div>
+        </form>
+      </Section>
 
-      <FacetList
-        title={t('catalog.category')}
-        facets={categories}
-        selected={filters.category}
-        onSelect={(category) => update({ category })}
-      />
-
-      <FacetList
-        title={t('catalog.brand')}
-        facets={brands}
-        selected={filters.brand}
-        onSelect={(brand) => update({ brand })}
-      />
-
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 font-mono text-[11px] tracking-widest text-muted-foreground uppercase">
-          {t('catalog.price')}
-        </legend>
-        <div className="flex items-center gap-2">
-          <Input
-            type="number"
-            inputMode="decimal"
-            min={0}
-            placeholder={t('catalog.minPrice')}
-            value={minPrice}
-            onChange={(e) => setMinPrice(e.target.value)}
-            onBlur={applyPrices}
-            onKeyDown={(e) => e.key === 'Enter' && applyPrices()}
-            className="font-mono text-sm"
-            aria-label={t('catalog.minPrice')}
+      <Section title={t('catalog.availability')}>
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-md px-1.5 py-1.5 text-sm hover:bg-muted">
+          <Checkbox
+            checked={filters.inStock === true}
+            onCheckedChange={(checked) => update({ inStock: checked === true ? true : undefined })}
           />
-          <span className="text-muted-foreground">–</span>
-          <Input
-            type="number"
-            inputMode="decimal"
-            min={0}
-            placeholder={t('catalog.maxPrice')}
-            value={maxPrice}
-            onChange={(e) => setMaxPrice(e.target.value)}
-            onBlur={applyPrices}
-            onKeyDown={(e) => e.key === 'Enter' && applyPrices()}
-            className="font-mono text-sm"
-            aria-label={t('catalog.maxPrice')}
-          />
-        </div>
-      </fieldset>
-
-      <div className="flex items-center justify-between">
-        <Label htmlFor="filter-instock" className="text-sm">
           {t('catalog.inStock')}
-        </Label>
-        <Switch
-          id="filter-instock"
-          checked={filters.inStock === true}
-          onCheckedChange={(checked) => update({ inStock: checked ? true : undefined })}
-        />
-      </div>
-
-      <div className="flex items-center justify-between">
-        <Label htmlFor="filter-featured" className="text-sm">
+        </label>
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-md px-1.5 py-1.5 text-sm hover:bg-muted">
+          <Checkbox
+            checked={filters.featured === true}
+            onCheckedChange={(checked) => update({ featured: checked === true ? true : undefined })}
+          />
           {t('catalog.featured')}
-        </Label>
-        <Switch
-          id="filter-featured"
-          checked={filters.featured === true}
-          onCheckedChange={(checked) => update({ featured: checked ? true : undefined })}
-        />
-      </div>
+        </label>
+      </Section>
 
-      <fieldset className="flex flex-col gap-1">
-        <legend className="mb-2 font-mono text-[11px] tracking-widest text-muted-foreground uppercase">
-          {t('catalog.minRating')}
-        </legend>
-        {[4, 3, 2, 1].map((stars) => {
-          const active = filters.minRating === stars
-          return (
-            <button
-              key={stars}
-              type="button"
-              aria-pressed={active}
-              onClick={() => update({ minRating: active ? undefined : stars })}
-              className={cn(
-                'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 transition-colors',
-                active ? 'bg-primary/15' : 'hover:bg-accent',
-              )}
-            >
-              <RatingStars rating={stars} size={13} />
-              <span className="text-xs text-muted-foreground">{t('catalog.andUp')}</span>
-            </button>
-          )
-        })}
-      </fieldset>
+      <Section title={t('catalog.minRating')}>
+        <div className="flex flex-col" role="radiogroup">
+          {[4, 3, 2, 1].map((stars) => {
+            const active = filters.minRating === stars
+            return (
+              <label
+                key={stars}
+                className="group flex cursor-pointer items-center gap-2.5 rounded-md px-1.5 py-1.5 hover:bg-muted"
+              >
+                <input
+                  type="radio"
+                  name="minRating"
+                  checked={active}
+                  onChange={() => update({ minRating: stars })}
+                  onClick={() => active && update({ minRating: undefined })}
+                  className="peer sr-only"
+                />
+                <span
+                  aria-hidden
+                  className={cn(
+                    'flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors peer-focus-visible:ring-3 peer-focus-visible:ring-ring/40',
+                    active ? 'border-foreground bg-foreground' : 'border-input bg-card group-hover:border-foreground/50',
+                  )}
+                >
+                  {active && <span className="size-1.5 rounded-full bg-background" />}
+                </span>
+                <RatingStars rating={stars} size={14} />
+                <span className={cn('text-sm text-muted-foreground', active && 'font-semibold text-foreground')}>
+                  {t('catalog.andUp')}
+                </span>
+              </label>
+            )
+          })}
+        </div>
+      </Section>
     </div>
   )
 }

@@ -42,7 +42,7 @@ export function ConfirmDialog({
           <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
           <AlertDialogAction
             onClick={onConfirm}
-            className={destructive ? 'bg-destructive text-white hover:bg-destructive/90' : undefined}
+            className={destructive ? 'bg-destructive text-on-state hover:bg-destructive/90' : undefined}
           >
             {confirmLabel ?? t('common.confirm')}
           </AlertDialogAction>

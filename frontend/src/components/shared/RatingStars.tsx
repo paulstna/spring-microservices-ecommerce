@@ -1,4 +1,5 @@
 import { StarIcon } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 
 interface RatingStarsProps {
@@ -10,31 +11,37 @@ interface RatingStarsProps {
 }
 
 export function RatingStars({ rating, onChange, className, size = 16 }: RatingStarsProps) {
+  const { t } = useTranslation()
   return (
-    <span className={cn('inline-flex items-center gap-0.5', className)} role={onChange ? 'radiogroup' : undefined}>
+    <span
+      className={cn('inline-flex items-center gap-0.5', className)}
+      role={onChange ? 'radiogroup' : 'img'}
+      aria-label={onChange ? t('reviews.rating') : t('reviews.ratingOf', { rating: rating.toFixed(1) })}
+    >
       {[1, 2, 3, 4, 5].map((star) => {
         const filled = rating >= star - 0.25
-        const star_ = (
+        const icon = (
           <StarIcon
             size={size}
+            aria-hidden
             className={cn(
-              filled ? 'fill-deal text-deal' : 'text-muted-foreground/40',
-              onChange && 'transition-transform hover:scale-110',
+              filled ? 'fill-star text-star' : 'fill-muted text-border',
+              onChange && 'transition-transform group-hover/star:scale-110',
             )}
           />
         )
-        if (!onChange) return <span key={star}>{star_}</span>
+        if (!onChange) return <span key={star}>{icon}</span>
         return (
           <button
             key={star}
             type="button"
             role="radio"
             aria-checked={rating === star}
-            aria-label={String(star)}
+            aria-label={t('reviews.stars', { count: star })}
             onClick={() => onChange(star)}
-            className="cursor-pointer rounded-sm p-0.5 focus-visible:outline-2 focus-visible:outline-ring"
+            className="group/star cursor-pointer rounded-sm p-0.5 focus-visible:outline-2 focus-visible:outline-ring"
           >
-            {star_}
+            {icon}
           </button>
         )
       })}

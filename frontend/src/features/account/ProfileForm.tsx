@@ -188,7 +188,7 @@ export function ProfileForm({ defaults, submitLabel, pending, onSubmit }: Profil
                           {/* compact display so the trigger never overlaps the number input */}
                           <span className="flex items-center gap-1.5 overflow-hidden">
                             {selected && <CountryFlag iso={selected.iso} />}
-                            <span className="font-mono text-xs">+{selected?.dial}</span>
+                            <span className="text-sm tabular">+{selected?.dial}</span>
                           </span>
                         </SelectTrigger>
                       </FormControl>
@@ -202,7 +202,7 @@ export function ProfileForm({ defaults, submitLabel, pending, onSubmit }: Profil
                             <span className="flex items-center gap-2 overflow-hidden">
                               <CountryFlag iso={c.iso} />
                               <span className="truncate">{isEs ? c.nameEs : c.nameEn}</span>
-                              <span className="ml-auto font-mono text-xs text-muted-foreground">
+                              <span className="ml-auto text-xs text-muted-foreground tabular">
                                 +{c.dial}
                               </span>
                             </span>
@@ -225,7 +225,7 @@ export function ProfileForm({ defaults, submitLabel, pending, onSubmit }: Profil
                       type="tel"
                       inputMode="numeric"
                       placeholder="600111222"
-                      className="font-mono"
+                      className="tabular"
                       {...field}
                       onChange={(e) => field.onChange(e.target.value.replace(/\D/g, ''))}
                     />
@@ -244,7 +244,7 @@ export function ProfileForm({ defaults, submitLabel, pending, onSubmit }: Profil
             <FormItem>
               <FormLabel>{t('account.birthdate')}</FormLabel>
               <FormControl>
-                <Input type="date" className="w-fit font-mono" {...field} />
+                <Input type="date" className="w-fit" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>

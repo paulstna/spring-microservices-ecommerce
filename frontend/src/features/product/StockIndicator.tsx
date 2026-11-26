@@ -3,28 +3,61 @@ import { useProductStock } from '@/api/inventory'
 import { useSession } from '@/auth/useSession'
 import { cn } from '@/lib/utils'
 
+/** Matches the back-office "low stock" threshold. */
+const LOW_STOCK = 5
+
 /**
- * Live availability, only for logged-in users (the endpoint requires auth).
- * Anonymous visitors simply don't see it; the checkout saga is the source of
- * truth either way.
+ * Live availability. The endpoint requires a session, so anonymous visitors
+ * are told how to see it instead of being shown nothing; the checkout saga is
+ * the source of truth either way.
  */
 export function StockIndicator({ productId }: { productId: string }) {
   const { t } = useTranslation()
-  const { isAuthenticated } = useSession()
-  const { data: stock } = useProductStock(productId, isAuthenticated)
+  const session = useSession()
+  const { data: stock, isLoading } = useProductStock(productId, session.isAuthenticated)
 
-  if (!isAuthenticated || stock === undefined) return null
+  if (!session.isAuthenticated) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        <button
+          type="button"
+          onClick={() => session.login()}
+          className="cursor-pointer font-medium text-foreground underline hover:no-underline"
+        >
+          {t('nav.login')}
+        </button>{' '}
+        {t('product.loginForStock')}
+      </p>
+    )
+  }
+  if (isLoading || stock === undefined) {
+    return <div className="h-5 w-32 animate-pulse rounded bg-muted" aria-hidden />
+  }
   const available = stock?.availableStock ?? 0
-  const out = available <= 0
+  const tone = available <= 0 ? 'out' : available <= LOW_STOCK ? 'low' : 'ok'
   return (
-    <span
+    <p
       className={cn(
-        'inline-flex items-center gap-2 font-mono text-xs',
-        out ? 'text-destructive' : 'text-ok',
+        'flex items-center gap-2 text-sm font-medium',
+        tone === 'out' && 'text-destructive',
+        tone === 'low' && 'text-warn',
+        tone === 'ok' && 'text-ok',
       )}
     >
-      <span className={cn('size-1.5 rounded-full', out ? 'bg-destructive' : 'bg-ok')} aria-hidden />
-      {out ? t('product.outOfStock') : t('product.inStock', { count: available })}
-    </span>
+      <span
+        className={cn(
+          'size-2 rounded-full',
+          tone === 'out' && 'bg-destructive',
+          tone === 'low' && 'bg-warn',
+          tone === 'ok' && 'bg-ok',
+        )}
+        aria-hidden
+      />
+      {tone === 'out'
+        ? t('product.outOfStock')
+        : tone === 'low'
+          ? t('product.lowStock', { count: available })
+          : t('product.inStock', { count: available })}
+    </p>
   )
 }

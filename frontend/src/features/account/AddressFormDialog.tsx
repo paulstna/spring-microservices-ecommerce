@@ -175,7 +175,7 @@ export function AddressFormDialog({ trigger, address }: AddressFormDialogProps) 
                   <FormItem>
                     <FormLabel>{t('account.countryCode')}</FormLabel>
                     <FormControl>
-                      <Input maxLength={2} placeholder="ES" className="font-mono uppercase" {...field} />
+                      <Input maxLength={2} placeholder="ES" className="uppercase" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

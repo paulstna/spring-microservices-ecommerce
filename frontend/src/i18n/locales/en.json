@@ -26,7 +26,17 @@
     "to": "To",
     "notFound": "Page not found",
     "notFoundBody": "The page you are looking for doesn't exist or was moved.",
-    "goHome": "Go home"
+    "goHome": "Go home",
+    "breadcrumb": "Breadcrumb",
+    "change": "Change",
+    "clearSearch": "Clear search",
+    "copied": "Copied to clipboard",
+    "copyLabel": "Copy {{label}}",
+    "language": "Language",
+    "pagination": "Pagination",
+    "undo": "Undo",
+    "themeToDark": "Switch to dark mode",
+    "themeToLight": "Switch to light mode"
   },
   "nav": {
     "catalog": "Catalog",
@@ -38,7 +48,24 @@
     "login": "Sign in",
     "logout": "Sign out",
     "register": "Create account",
-    "searchPlaceholder": "Search GPUs, keyboards, monitors…"
+    "searchPlaceholder": "Search GPUs, keyboards, monitors…",
+    "accountAndOrders": "Account & orders",
+    "accountMenu": "Account menu for {{name}}",
+    "allProducts": "All products",
+    "cartEmptyShort": "Empty",
+    "cartWithCount_one": "Cart, {{count}} item",
+    "cartWithCount_other": "Cart, {{count}} items",
+    "categories": "Categories",
+    "hello": "Hello, sign in",
+    "helloName": "Hello, {{name}}",
+    "home": "Home",
+    "newCustomer": "New customer?",
+    "openMenu": "Open menu",
+    "shop": "Shop",
+    "signedInAs": "Signed in as",
+    "skipToContent": "Skip to content",
+    "yourAccount": "Your account",
+    "searchPlaceholderShort": "Search products…"
   },
   "auth": {
     "callbackLoading": "Completing sign-in…",
@@ -54,7 +81,17 @@
     "heroCta": "Browse catalog",
     "featured": "Featured",
     "categories": "Categories",
-    "browseCategory": "Browse {{category}}"
+    "browseCategory": "Browse {{category}}",
+    "heroSecondary": "See featured",
+    "productCount_one": "{{count}} product",
+    "productCount_other": "{{count}} products",
+    "promise1Title": "Real stock",
+    "promise1Body": "Reserved when you order; if it's gone, you're not charged.",
+    "promise2Title": "No charge for failures",
+    "promise2Body": "If an order step fails, it's rolled back and we tell you why.",
+    "promise3Title": "Shipment tracking",
+    "promise3Body": "A tracking number and updates in your account.",
+    "seeProduct": "See product"
   },
   "catalog": {
     "title": "Catalog",
@@ -79,7 +116,24 @@
     "results_other": "{{count}} results",
     "noResults": "No results with these filters",
     "noResultsBody": "Try a different search or clear the filters.",
-    "clearFilters": "Clear filters"
+    "clearFilters": "Clear filters",
+    "activeFilters": "Active filters",
+    "applyPrice": "Apply price",
+    "availability": "Availability",
+    "noResultsQuery": "We found nothing for “{{q}}”. Check the spelling or try a brand or model.",
+    "priceRangeInvalid": "The minimum can't be higher than the maximum.",
+    "ratingChip_one": "{{count}}★ & up",
+    "ratingChip_other": "{{count}}★ & up",
+    "removeFilter": "Remove filter: {{label}}",
+    "resultsFor": "Results for “{{q}}”",
+    "search": "Search",
+    "seeFeatured": "See featured",
+    "showLess": "Show less",
+    "showMore_one": "Show {{count}} more",
+    "showMore_other": "Show {{count}} more",
+    "showResults_one": "Show {{count}} result",
+    "showResults_other": "Show {{count}} results",
+    "sortBy": "Sort by"
   },
   "product": {
     "addToCart": "Add to cart",
@@ -97,7 +151,30 @@
     "featuredBadge": "Featured",
     "save": "Save {{amount}}",
     "notFound": "Product not found",
-    "notFoundBody": "This product doesn't exist or is no longer available."
+    "notFoundBody": "This product doesn't exist or is no longer available.",
+    "allSpecs_one": "See the specification",
+    "allSpecs_other": "See all {{count}} specifications",
+    "alreadyInCart_one": "You have {{count}} in your cart.",
+    "alreadyInCart_other": "You have {{count}} in your cart.",
+    "assure1": "Stock is reserved when you order: if it's gone, you're not charged.",
+    "assure2": "If any order step fails, it's rolled back and we tell you why.",
+    "assure3": "Shipped with a tracking number and updates in your account.",
+    "decrease": "Remove one",
+    "gallery": "Product images",
+    "goToCart": "Go to cart",
+    "highlights": "Highlights",
+    "imageN": "Image {{n}} of {{total}}",
+    "increase": "Add one",
+    "loginForStock": "to see availability.",
+    "loginToBuy": "Sign in to buy",
+    "loginToBuyHint": "Your cart is saved to your account.",
+    "lowStock_one": "Only {{count}} left!",
+    "lowStock_other": "Only {{count}} left",
+    "moreFrom": "More from {{brand}}",
+    "noImage": "No image",
+    "previousPrice": "Previous price:",
+    "sections": "Product sections",
+    "taxNote": "Prices in US dollars (US$)."
   },
   "reviews": {
     "title": "Reviews",
@@ -122,7 +199,12 @@
     "updated": "Review updated",
     "deleted": "Review deleted",
     "loginToReview": "Sign in to write a review",
-    "purchaseRequired": "Only customers who purchased this product can review it"
+    "purchaseRequired": "Only customers who purchased this product can review it",
+    "filterHint": "Click a row to filter by stars.",
+    "ratingOf": "Rated {{rating}} out of 5",
+    "showAll": "Show all",
+    "showingStars_one": "Showing {{count}}-star reviews.",
+    "showingStars_other": "Showing {{count}}-star reviews."
   },
   "cart": {
     "title": "Cart",
@@ -138,7 +220,14 @@
     "remove": "Remove",
     "unitPrice": "Unit price",
     "itemRemoved": "Product removed from cart",
-    "cleared": "Cart emptied"
+    "cleared": "Cart emptied",
+    "each": "each",
+    "itemRemovedNamed": "Removed “{{name}}” from your cart",
+    "stockNote": "Stock is reserved when you place the order. If something is unavailable, you are not charged.",
+    "subtotalUnits_one": "Subtotal ({{count}} item)",
+    "subtotalUnits_other": "Subtotal ({{count}} items)",
+    "units_one": "{{count}} item",
+    "units_other": "{{count}} items"
   },
   "checkout": {
     "title": "Checkout",
@@ -170,8 +259,25 @@
       "OUT_OF_STOCK": "One or more products ran out of stock. Your cart is untouched: adjust quantities and try again.",
       "PAYMENT_FAILED": "The payment was declined. Try another method or check the total.",
       "DELIVERY_FAILED": "The shipment could not be created for that address. Check the details and try again.",
-      "SAGA_ERROR": "An unexpected error occurred while processing the order. Nothing was charged; please try again."
-    }
+      "SAGA_ERROR": "Something unexpected went wrong while processing the order. If any charge was made, it is reversed automatically; please try again."
+    },
+    "continueToPayment": "Continue to payment",
+    "continueToReview": "Review order",
+    "countryHint": "2-letter ISO code, e.g. US, ES or MX.",
+    "dontClose": "Please don't close this window.",
+    "editCart": "Edit cart",
+    "fixErrors": "Check the highlighted fields to continue.",
+    "pendingTitle": "We're processing your order",
+    "pendingBody": "Your order is still in progress. You can follow it from My orders.",
+    "placeOrderTotal": "Pay {{total}}",
+    "progress": "Checkout progress",
+    "stepCounter": "Step {{n}} of {{total}}",
+    "stepAddressTitle": "Where should we ship it?",
+    "stepPaymentTitle": "How would you like to pay?",
+    "stepReviewTitle": "Review and confirm",
+    "submitErrorTitle": "The order couldn't be sent",
+    "trackOrder": "Track my order",
+    "whatHappens": "When you pay we reserve the stock, take the payment and create the shipment. If any step fails, the order is rolled back and you are not charged."
   },
   "orders": {
     "title": "My orders",
@@ -197,7 +303,33 @@
     "paymentMethod": "Payment method",
     "shippingAddress": "Shipping address",
     "failureReasonLabel": "Failure reason",
-    "notFound": "Order not found"
+    "notFound": "Order not found",
+    "allStatuses": "All statuses",
+    "etaShort": "Estimated: {{date}}",
+    "noMatches": "No orders match these filters",
+    "noMatchesBody": "Try another status or a wider date range.",
+    "noShipmentFailed": "This order created no shipment.",
+    "orderId": "order ID",
+    "placedOnShort": "Date",
+    "rangeInvalid": "The “from” date can't be after the “to” date.",
+    "viewDetail": "View details",
+    "headline": {
+      "CREATED": "Order received",
+      "INVENTORY_RESERVED": "Reserving your stock",
+      "PAYMENT_CHARGED": "Payment received",
+      "CONFIRMED": "Confirmed, preparing shipment",
+      "CANCELLED": "Order cancelled"
+    },
+    "shipHeadline": {
+      "PENDING": "Preparing shipment",
+      "CREATED": "Preparing shipment",
+      "PREPARING": "Preparing shipment",
+      "SHIPPED": "Shipped",
+      "IN_TRANSIT": "On its way",
+      "DELIVERED": "Delivered",
+      "FAILED": "Shipment problem",
+      "CANCELLED": "Shipment cancelled"
+    }
   },
   "account": {
     "title": "My account",
@@ -242,7 +374,10 @@
     "summaryTotalSpent": "Total spent",
     "summaryLastOrder": "Last order",
     "summaryByStatus": "Orders by status",
-    "summaryNoOrders": "No purchases recorded yet."
+    "summaryNoOrders": "No purchases recorded yet.",
+    "deleteAccountHint": "You will be signed out and your profile marked for deletion.",
+    "personalData": "Personal details",
+    "personalDataBody": "We use them for your orders and shipments. Phone and date of birth are required."
   },
   "notifications": {
     "title": "Notifications",
@@ -256,7 +391,12 @@
       "ORDER_FAILED": "Order failed",
       "SHIPMENT_SHIPPED": "Order shipped",
       "SHIPMENT_DELIVERED": "Order delivered"
-    }
+    },
+    "allRead": "You're all caught up.",
+    "markAllRead": "Mark all as read",
+    "new": "New",
+    "unreadLabel": "unread",
+    "viewAll": "See all notifications"
   },
   "status": {
     "order": {
@@ -316,7 +456,23 @@
       "topProducts": "Best sellers",
       "unitsSold": "Units",
       "noSales": "No confirmed sales yet.",
-      "recentOrders": "Recent orders"
+      "recentOrders": "Recent orders",
+      "allGood": "All good",
+      "avgTicket": "Average order",
+      "needsAttention": "Needs attention",
+      "ofOrders_one": "of {{count}} order",
+      "ofOrders_other": "of {{count}} orders",
+      "outcomes": "Order outcomes",
+      "outcome": {
+        "CONFIRMED": "Confirmed",
+        "PENDING": "In progress",
+        "FAILED": "Failed",
+        "CANCELLED": "Cancelled"
+      },
+      "restock": "Restock",
+      "review": "Review",
+      "sales": "Sales",
+      "subtitle": "What needs your attention first, then how the store is doing."
     },
     "products": {
       "title": "Products",
@@ -407,12 +563,15 @@
       "updated": "User updated",
       "rolesUpdated": "Roles updated",
       "selfWarning": "You cannot remove your own ADMIN role"
-    }
+    },
+    "backOffice": "Back-office"
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
     "network": "Could not reach the server. Is the backend running?",
-    "loadFailed": "Failed to load data."
+    "loadFailed": "Failed to load data.",
+    "loadTitle": "We couldn't load the products",
+    "loadBody": "Check your connection and try again."
   },
   "validation": {
     "required": "This field is required",
@@ -427,5 +586,62 @@
     "urlFormat": "Must be a valid URL",
     "min": "At least {{count}} characters",
     "max": "At most {{count}} characters"
+  },
+  "categories": {
+    "componentes": "Components",
+    "perifericos": "Peripherals",
+    "monitores": "Monitors",
+    "laptops": "Laptops",
+    "almacenamiento": "Storage"
+  },
+  "footer": {
+    "about": "Gaming components, peripherals and machines, with real stock and tracking for every order.",
+    "demo": "VOLTAJE is a demo store: payments are simulated.",
+    "howWeWork": "How it works",
+    "point1": "Stock is reserved when you place the order.",
+    "point2": "If a step fails, the order is rolled back at no charge.",
+    "point3": "We let you know when your order ships and arrives."
+  },
+  "journey": {
+    "CREATED": "Order received",
+    "INVENTORY_RESERVED": "Stock reserved",
+    "PAYMENT_CHARGED": "Payment taken",
+    "CONFIRMED": "Confirmed",
+    "SHIPPED": "Shipped",
+    "DELIVERED": "Delivered",
+    "rolledBack": "Order rolled back"
+  },
+  "paymentMethod": {
+    "CARD": "Credit/debit card",
+    "PAYPAL": "PayPal",
+    "TRANSFER": "Bank transfer"
+  },
+  "failure": {
+    "PAYMENT_FAILED": {
+      "title": "Your payment wasn't approved",
+      "body": "The charge was declined, so the order wasn't placed. You can try again with another payment method.",
+      "cta": "Try another payment method"
+    },
+    "OUT_OF_STOCK": {
+      "title": "An item sold out while you were checking out",
+      "body": "By the time we confirmed, there wasn't enough stock of one of the items, so the order wasn't placed. Adjust the quantities in your cart and try again.",
+      "cta": "Review my cart"
+    },
+    "DELIVERY_FAILED": {
+      "title": "We can't ship to that address",
+      "body": "The shipment couldn't be scheduled for that address, so we cancelled the order. Check the address or use another one and try again.",
+      "cta": "Use another address"
+    },
+    "SAGA_ERROR": {
+      "title": "We couldn't process your order",
+      "body": "Something went wrong on our side while processing it. Please try again in a few minutes.",
+      "cta": "Try again"
+    },
+    "notCharged": "You weren't charged",
+    "refunded": "The charge was refunded automatically",
+    "maybeRefunded": "If any charge went through, it's refunded automatically",
+    "cartKept": "Your items are still in your cart",
+    "viewDetail": "View order details",
+    "whatHappened": "What happened to your order"
   }
 }

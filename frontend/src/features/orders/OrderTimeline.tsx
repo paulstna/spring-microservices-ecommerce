@@ -1,74 +1,87 @@
-import { CheckIcon, XIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { cn } from '@/lib/utils'
+import { ChargeLine, type ChargeStep } from '@/components/shared/ChargeLine'
+import { formatDate, formatDateTime } from '@/lib/format'
 import type { Order } from '@/types/order'
 import type { OrderFailureReason } from '@/types/enums'
 
-const FORWARD_STEPS = ['CREATED', 'INVENTORY_RESERVED', 'PAYMENT_CHARGED', 'CONFIRMED'] as const
+const SAGA = ['CREATED', 'INVENTORY_RESERVED', 'PAYMENT_CHARGED', 'CONFIRMED'] as const
+const SHIPPING = ['SHIPPED', 'DELIVERED'] as const
 
-/** Which forward step the saga reached before compensating. */
-const failureReached: Record<OrderFailureReason, number> = {
-  OUT_OF_STOCK: 0,
-  PAYMENT_FAILED: 1,
-  DELIVERY_FAILED: 2,
-  SAGA_ERROR: 0,
+/** Index of the saga step that failed, for each compensation reason. */
+const failedAt: Record<OrderFailureReason, number> = {
+  OUT_OF_STOCK: 1,
+  PAYMENT_FAILED: 2,
+  DELIVERY_FAILED: 3,
+  SAGA_ERROR: 1,
+}
+
+/**
+ * The order's whole journey (checkout saga, then the shipment) as one charge
+ * line: where it is, what is next, and, if it failed, exactly which step broke.
+ */
+export function useOrderJourney(order: Order): ChargeStep[] {
+  const { t } = useTranslation()
+  const label = (key: string) => t(`journey.${key}`)
+  const delivery = order.shipmentInfo?.status ?? null
+
+  if (order.status === 'CANCELLED') {
+    return [
+      { key: 'CREATED', label: label('CREATED'), state: 'done', detail: formatDateTime(order.createdAt) },
+      { key: 'CANCELLED', label: t('status.order.CANCELLED'), state: 'failed', detail: formatDateTime(order.updatedAt) },
+    ]
+  }
+
+  if (order.status === 'FAILED' && (order.failureReason ?? 'SAGA_ERROR') === 'SAGA_ERROR') {
+    // an internal error has no known stage: don't blame one
+    return [
+      { key: 'CREATED', label: label('CREATED'), state: 'done', detail: formatDateTime(order.createdAt) },
+      { key: 'FAILED', label: t('status.order.FAILED'), state: 'failed', detail: t('status.failure.SAGA_ERROR') },
+    ]
+  }
+
+  if (order.status === 'FAILED') {
+    const at = failedAt[order.failureReason ?? 'SAGA_ERROR'] ?? 1
+    // the failed step is named by what went wrong, not by the stage it never reached
+    return SAGA.slice(0, at + 1).map((key, i) => ({
+      key,
+      label: i === at && order.failureReason ? t(`status.failure.${order.failureReason}`) : label(key),
+      state: i < at ? 'done' : 'failed',
+      detail: i === 0 ? formatDateTime(order.createdAt) : i === at ? t('journey.rolledBack') : undefined,
+    }))
+  }
+
+  // forward progress: saga steps, then shipping
+  const sagaIndex = SAGA.indexOf(order.status as (typeof SAGA)[number])
+  let reached = sagaIndex // last completed step index across the 6-step line
+  if (order.status === 'CONFIRMED') {
+    if (delivery === 'SHIPPED' || delivery === 'IN_TRANSIT') reached = 4
+    if (delivery === 'DELIVERED') reached = 5
+  }
+  const deliveryFailed = order.status === 'CONFIRMED' && (delivery === 'FAILED' || delivery === 'CANCELLED')
+  const all = [...SAGA, ...SHIPPING]
+
+  return all.map((key, i) => {
+    let state: ChargeStep['state'] = i <= reached ? 'done' : i === reached + 1 ? 'current' : 'todo'
+    let detail: string | undefined
+    if (i === 0) detail = formatDateTime(order.createdAt)
+    if (key === 'SHIPPED') {
+      if (deliveryFailed) {
+        state = 'failed'
+        detail = t(`status.delivery.${delivery}`)
+      } else if (state === 'current' && delivery) {
+        detail = t(`orders.shipHeadline.${delivery}`)
+      }
+    }
+    if (key === 'DELIVERED' && !deliveryFailed && order.shipmentInfo?.estimatedDeliveryDate && reached < 5) {
+      detail = t('orders.etaShort', { date: formatDate(order.shipmentInfo.estimatedDeliveryDate) })
+    }
+    if (deliveryFailed && i > 4) state = 'todo'
+    return { key, label: label(key), state, detail }
+  })
 }
 
 export function OrderTimeline({ order }: { order: Order }) {
   const { t } = useTranslation()
-  const terminalBad = order.status === 'FAILED' || order.status === 'CANCELLED'
-  const reached = terminalBad
-    ? order.status === 'CANCELLED'
-      ? FORWARD_STEPS.length - 1
-      : (failureReached[order.failureReason ?? 'SAGA_ERROR'] ?? 0)
-    : FORWARD_STEPS.indexOf(order.status as (typeof FORWARD_STEPS)[number])
-
-  return (
-    <ol className="flex flex-col gap-0">
-      {FORWARD_STEPS.map((step, i) => {
-        const done = i <= reached && !(terminalBad && i > reached)
-        const isLast = i === FORWARD_STEPS.length - 1
-        const skipForwardTail = terminalBad && i > reached
-        if (skipForwardTail && step !== 'CONFIRMED') return null
-        if (terminalBad && step === 'CONFIRMED') return null
-        return (
-          <li key={step} className="flex gap-3">
-            <div className="flex flex-col items-center">
-              <span
-                className={cn(
-                  'flex size-6 items-center justify-center rounded-full border font-mono text-[10px]',
-                  done
-                    ? 'border-ok/50 bg-ok/15 text-ok'
-                    : 'border-border bg-muted text-muted-foreground',
-                )}
-              >
-                {done ? <CheckIcon className="size-3.5" /> : i + 1}
-              </span>
-              {(!isLast || terminalBad) && (
-                <span className={cn('w-px flex-1 min-h-4', done ? 'bg-ok/40' : 'bg-border')} aria-hidden />
-              )}
-            </div>
-            <span className={cn('pb-4 text-sm', done ? '' : 'text-muted-foreground')}>
-              {t(`status.order.${step}`)}
-            </span>
-          </li>
-        )
-      })}
-      {terminalBad && (
-        <li className="flex gap-3">
-          <span className="flex size-6 items-center justify-center rounded-full border border-destructive/50 bg-destructive/15 text-destructive">
-            <XIcon className="size-3.5" />
-          </span>
-          <span className="text-sm text-destructive">
-            {t(`status.order.${order.status}`)}
-            {order.failureReason && (
-              <span className="ml-2 font-mono text-xs">
-                [{t(`status.failure.${order.failureReason}`)}]
-              </span>
-            )}
-          </span>
-        </li>
-      )}
-    </ol>
-  )
+  const steps = useOrderJourney(order)
+  return <ChargeLine steps={steps} label={t('orders.timeline')} />
 }

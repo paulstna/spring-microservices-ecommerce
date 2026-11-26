@@ -73,8 +73,8 @@ function RolesDialog({ user, trigger }: { user: KcUser; trigger: ReactNode }) {
         <DialogHeader>
           <DialogTitle>{t('admin.users.roles')}</DialogTitle>
           <DialogDescription>
-            <span className="font-mono text-xs">{user.username}</span>
-            {isSelf && <span className="ml-2 text-deal">{t('admin.users.selfWarning')}</span>}
+            <span className="text-xs font-medium">{user.username}</span>
+            {isSelf && <span className="ml-2 text-muted-foreground">{t('admin.users.selfWarning')}</span>}
           </DialogDescription>
         </DialogHeader>
         {isLoading ? (
@@ -103,7 +103,7 @@ function RolesDialog({ user, trigger }: { user: KcUser; trigger: ReactNode }) {
                       }
                     }}
                   />
-                  <span className="font-mono text-sm">{role.name}</span>
+                  <span className="text-sm font-medium">{role.name}</span>
                   {pending && <Spinner className="ml-auto size-3.5" />}
                 </Label>
               )
@@ -139,7 +139,7 @@ function EditUserDialog({ user, trigger }: { user: KcUser; trigger: ReactNode })
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle>{t('admin.users.edit')}</DialogTitle>
-          <DialogDescription className="font-mono text-xs">{user.username}</DialogDescription>
+          <DialogDescription>{user.username}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
@@ -198,8 +198,8 @@ function UserRolesBadges({ userId }: { userId: string }) {
           key={r.id}
           variant="outline"
           className={cn(
-            'font-mono text-[10px]',
-            r.name === 'ADMIN' ? 'border-primary/40 text-primary' : 'border-border text-muted-foreground',
+            'text-[11px]',
+            r.name === 'ADMIN' ? 'border-transparent bg-foreground text-background' : 'border-transparent bg-muted text-muted-foreground',
           )}
         >
           {r.name}
@@ -231,9 +231,9 @@ export function AdminUsersPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-baseline gap-3">
-        <h1 className="text-xl font-semibold">{t('admin.users.title')}</h1>
+        <h1 className="text-2xl font-bold">{t('admin.users.title')}</h1>
         {total !== undefined && (
-          <span className="font-mono text-sm text-muted-foreground">
+          <span className="text-sm text-muted-foreground tabular">
             {t('admin.users.total', { count: total })}
           </span>
         )}
@@ -315,9 +315,9 @@ export function AdminUsersPage() {
                 return (
                   <TableRow key={user.id}>
                     <TableCell>
-                      <span className="font-mono text-sm">{user.username}</span>
+                      <span className="font-medium">{user.username}</span>
                       {isSelf && (
-                        <span className="ml-2 font-mono text-[10px] text-info">
+                        <span className="ml-2 rounded-md bg-info/10 px-1.5 py-0.5 text-[11px] font-medium text-info">
                           {t('admin.users.you')}
                         </span>
                       )}
@@ -331,7 +331,7 @@ export function AdminUsersPage() {
                     <TableCell className="text-center">
                       <UserRolesBadges userId={user.id} />
                     </TableCell>
-                    <TableCell className="text-center font-mono text-xs text-muted-foreground">
+                    <TableCell className="text-center text-sm text-muted-foreground tabular">
                       {user.createdTimestamp
                         ? formatDate(new Date(user.createdTimestamp).toISOString())
                         : '—'}
@@ -378,7 +378,7 @@ export function AdminUsersPage() {
           <Button variant="outline" size="sm" disabled={page <= 0} onClick={() => setPage(page - 1)}>
             {t('common.previous')}
           </Button>
-          <span className="font-mono text-sm text-muted-foreground">
+          <span className="text-sm text-muted-foreground tabular">
             {t('common.pageOf', { page: page + 1, total: totalPages })}
           </span>
           <Button

@@ -1,11 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 const RELEVANCE = 'relevance'
 
@@ -26,20 +20,20 @@ interface SortSelectProps {
 export function SortSelect({ value, onChange }: SortSelectProps) {
   const { t } = useTranslation()
   return (
-    <Select
-      value={value ?? RELEVANCE}
-      onValueChange={(v) => onChange(v === RELEVANCE ? undefined : v)}
-    >
-      <SelectTrigger className="w-48" aria-label={t('catalog.sort')}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {SORT_OPTIONS.map((opt) => (
-          <SelectItem key={opt.value} value={opt.value}>
-            {t(opt.labelKey)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <label className="ml-auto flex items-center gap-2">
+      <span className="hidden text-sm text-muted-foreground sm:inline">{t('catalog.sortBy')}</span>
+      <Select value={value ?? RELEVANCE} onValueChange={(v) => onChange(v === RELEVANCE ? undefined : v)}>
+        <SelectTrigger className="w-48 font-medium" aria-label={t('catalog.sort')}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent align="end">
+          {SORT_OPTIONS.map((opt) => (
+            <SelectItem key={opt.value} value={opt.value}>
+              {t(opt.labelKey)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </label>
   )
 }

@@ -19,9 +19,9 @@ export function CompleteProfilePage() {
   const target = from && from !== '/account/complete-profile' ? from : '/'
 
   return (
-    <div className="mx-auto flex max-w-md flex-col gap-4">
-      <div className="chamfer rounded-lg border border-border bg-card p-6">
-        <h1 className="text-xl font-semibold">{t('account.completeProfileTitle')}</h1>
+    <div className="mx-auto flex max-w-lg flex-col gap-4">
+      <div className="rounded-xl border border-border bg-card p-6 sm:p-8">
+        <h1 className="text-2xl font-bold">{t('account.completeProfileTitle')}</h1>
         <p className="mt-1 mb-6 text-sm text-muted-foreground">
           {t('account.completeProfileBody')}
         </p>

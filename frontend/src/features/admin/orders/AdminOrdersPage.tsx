@@ -25,6 +25,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatCurrency, formatDateTime } from '@/lib/format'
+import { shortOrderId } from '@/lib/labels'
 import { cn } from '@/lib/utils'
 import { ORDER_STATUSES, type OrderStatus } from '@/types/enums'
 
@@ -52,7 +53,7 @@ export function AdminOrdersPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">{t('admin.orders.title')}</h1>
+      <h1 className="text-2xl font-bold">{t('admin.orders.title')}</h1>
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1.5">
@@ -94,7 +95,7 @@ export function AdminOrdersPage() {
             className="w-80 font-mono text-xs"
           />
           {userId !== '' && !UUID_RE.test(userId) && (
-            <span className="text-[11px] text-deal">{t('admin.orders.userIdHint')}</span>
+            <span className="text-[11px] text-muted-foreground">{t('admin.orders.userIdHint')}</span>
           )}
         </div>
         <div className="flex flex-col gap-1.5">
@@ -109,7 +110,7 @@ export function AdminOrdersPage() {
               setFrom(e.target.value)
               setPage(0)
             }}
-            className="w-40 font-mono text-xs"
+            className="w-44"
           />
         </div>
         <div className="flex flex-col gap-1.5">
@@ -124,7 +125,7 @@ export function AdminOrdersPage() {
               setTo(e.target.value)
               setPage(0)
             }}
-            className="w-40 font-mono text-xs"
+            className="w-44"
           />
         </div>
       </div>
@@ -139,14 +140,14 @@ export function AdminOrdersPage() {
         <EmptyState icon={ShoppingBagIcon} title={t('orders.empty')} />
       ) : (
         <>
-          <div className={cn('overflow-x-auto rounded-lg border border-border', isPlaceholderData && 'opacity-60')}>
+          <div className={cn('overflow-x-auto rounded-xl border border-border bg-card transition-opacity', isPlaceholderData && 'opacity-50')}>
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t('orders.order')}</TableHead>
                   <TableHead>{t('admin.orders.user')}</TableHead>
                   <TableHead>{t('orders.placedOn')}</TableHead>
-                  <TableHead className="text-center">{t('orders.status')}</TableHead>
+                  <TableHead>{t('orders.status')}</TableHead>
                   <TableHead className="text-right">{t('orders.total')}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -156,9 +157,9 @@ export function AdminOrdersPage() {
                     <TableCell>
                       <Link
                         to={`/admin/orders/${order.orderId}`}
-                        className="font-mono text-xs text-info hover:underline"
+                        className="font-semibold underline-offset-4 hover:underline"
                       >
-                        {order.orderId.slice(0, 13)}…
+                        #{shortOrderId(order.orderId)}
                       </Link>
                     </TableCell>
                     <TableCell className="font-mono text-xs text-muted-foreground">
@@ -167,10 +168,10 @@ export function AdminOrdersPage() {
                     <TableCell className="text-sm text-muted-foreground">
                       {formatDateTime(order.createdAt)}
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell>
                       <StatusBadge kind="order" value={order.status} />
                     </TableCell>
-                    <TableCell className="text-right font-mono font-semibold">
+                    <TableCell className="text-right font-semibold tabular">
                       {formatCurrency(order.totalAmount, order.currency)}
                     </TableCell>
                   </TableRow>

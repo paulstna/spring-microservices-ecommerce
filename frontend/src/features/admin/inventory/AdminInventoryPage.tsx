@@ -219,7 +219,7 @@ export function AdminInventoryPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">{t('admin.inventory.title')}</h1>
+        <h1 className="text-2xl font-bold">{t('admin.inventory.title')}</h1>
         <CreateInventoryDialog
           trigger={
             <Button>
@@ -309,14 +309,14 @@ export function AdminInventoryPage() {
                         value={availabilityOf(item.availableStock, LOW_STOCK_THRESHOLD)}
                       />
                     </TableCell>
-                    <TableCell className="text-right font-mono">{item.totalStock}</TableCell>
-                    <TableCell className="text-right font-mono text-muted-foreground">
+                    <TableCell className="text-right tabular">{item.totalStock}</TableCell>
+                    <TableCell className="text-right text-muted-foreground tabular">
                       {item.reservedStock}
                     </TableCell>
                     <TableCell
                       className={cn(
-                        'text-right font-mono font-semibold',
-                        item.availableStock <= LOW_STOCK_THRESHOLD && 'text-destructive',
+                        'text-right font-semibold tabular',
+                        item.availableStock <= 0 ? 'text-destructive' : item.availableStock <= LOW_STOCK_THRESHOLD && 'text-warn',
                       )}
                     >
                       {item.availableStock}

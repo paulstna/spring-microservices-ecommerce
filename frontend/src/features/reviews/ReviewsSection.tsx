@@ -30,9 +30,9 @@ function SummaryPanel({
   if (!summary || summary.count === 0) return null
   const max = Math.max(...Object.values(summary.distribution), 1)
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
+    <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
       <div className="flex items-baseline gap-3">
-        <span className="font-mono text-3xl font-bold text-deal">{summary.average.toFixed(1)}</span>
+        <span className="text-4xl font-bold tracking-tight tabular">{summary.average.toFixed(1)}</span>
         <div className="flex flex-col">
           <RatingStars rating={summary.average} />
           <span className="text-xs text-muted-foreground">
@@ -40,7 +40,8 @@ function SummaryPanel({
           </span>
         </div>
       </div>
-      <div className="flex flex-col gap-1" role="group" aria-label={t('reviews.filterByRating')}>
+      <p className="text-xs text-muted-foreground">{t('reviews.filterHint')}</p>
+      <div className="-mt-2 flex flex-col gap-1" role="group" aria-label={t('reviews.filterByRating')}>
         {[5, 4, 3, 2, 1].map((star) => {
           const count = summary.distribution[star] ?? 0
           const active = ratingFilter === star
@@ -51,18 +52,18 @@ function SummaryPanel({
               aria-pressed={active}
               onClick={() => onFilter(active ? undefined : star)}
               className={cn(
-                'flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-0.5 transition-colors',
-                active ? 'bg-primary/15' : 'hover:bg-accent',
+                'flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors',
+                active ? 'bg-muted ring-1 ring-foreground' : 'hover:bg-muted',
               )}
             >
-              <span className="w-3 font-mono text-xs text-muted-foreground">{star}</span>
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+              <span className="w-16 shrink-0 text-xs text-muted-foreground">{t('reviews.stars', { count: star })}</span>
+              <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
                 <div
-                  className="h-full rounded-full bg-deal"
+                  className="h-full rounded-full bg-star"
                   style={{ width: `${(count / max) * 100}%` }}
                 />
               </div>
-              <span className="w-8 text-right font-mono text-xs text-muted-foreground">{count}</span>
+              <span className="w-8 text-right text-xs text-muted-foreground tabular">{count}</span>
             </button>
           )
         })}
@@ -79,20 +80,20 @@ function ReviewItem({ productId, review }: { productId: string; review: Review }
   const deleteModeration = useDeleteReview(productId, true)
 
   return (
-    <article className="flex flex-col gap-2 border-b border-border py-4 last:border-b-0">
+    <article className="flex flex-col gap-2 border-b border-border py-5 first:pt-0 last:border-b-0">
       <div className="flex flex-wrap items-center gap-2">
         <RatingStars rating={review.rating} size={14} />
-        {review.title && <span className="text-sm font-semibold">{review.title}</span>}
+        {review.title && <span className="text-[0.9375rem] font-semibold">{review.title}</span>}
         {review.verifiedPurchase && (
-          <Badge variant="outline" className="border-ok/40 gap-1 text-ok">
+          <Badge variant="outline" className="gap-1 border-transparent bg-ok/10 text-ok">
             <BadgeCheckIcon className="size-3" />
             {t('reviews.verifiedPurchase')}
           </Badge>
         )}
       </div>
-      <p className="text-sm text-foreground/90">{review.comment}</p>
+      <p className="max-w-[68ch] text-sm leading-relaxed text-foreground/90">{review.comment}</p>
       <div className="flex items-center gap-3">
-        <span className="font-mono text-xs text-muted-foreground">{formatDate(review.createdAt)}</span>
+        <span className="text-xs text-muted-foreground">{formatDate(review.createdAt)}</span>
         {isOwner && (
           <>
             <ReviewFormDialog
@@ -157,16 +158,16 @@ export function ReviewsSection({ productId }: { productId: string }) {
       trigger={<Button variant="outline">{t('reviews.write')}</Button>}
     />
   ) : (
-    <span className="text-xs text-muted-foreground">{t('reviews.purchaseRequired')}</span>
+    <span className="text-sm text-muted-foreground">{t('reviews.purchaseRequired')}</span>
   )
 
   return (
     <section className="flex flex-col gap-4" aria-label={t('reviews.title')}>
-      <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold">{t('reviews.title')}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold">{t('reviews.title')}</h2>
         {writeButton}
       </div>
-      <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
+      <div className="grid gap-8 lg:grid-cols-[300px_1fr]">
         <div>
           <SummaryPanel
             productId={productId}
@@ -178,6 +179,21 @@ export function ReviewsSection({ productId }: { productId: string }) {
           />
         </div>
         <div>
+          {ratingFilter !== undefined && (
+            <div className="mb-4 flex items-center gap-3 text-sm">
+              <span>{t('reviews.showingStars', { count: ratingFilter })}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setRatingFilter(undefined)
+                  setPage(0)
+                }}
+                className="cursor-pointer font-semibold underline hover:no-underline"
+              >
+                {t('reviews.showAll')}
+              </button>
+            </div>
+          )}
           {isLoading ? (
             <div className="flex flex-col gap-4">
               {Array.from({ length: 3 }).map((_, i) => (
